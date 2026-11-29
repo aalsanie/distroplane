@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,19 +102,25 @@ func TestMissingRetainedProviderBlocksResumeBeforeChangingJournal(t *testing.T) 
 	}
 }
 
+// Replace the directory entry without writing into a recently executed image.
+func replaceProviderFixture(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.Chmod(path, 0700); err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	replacement := path + ".replacement"
+	if err := os.WriteFile(replacement, data, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTamperedRetainedProviderNeverFallsBackToInstalledBinary(t *testing.T) {
 	dir, cfg, published := snapshotFixture(t)
 	cache := retainedFixturePath(t, dir, published)
-	if err := os.Chmod(cache, 0700); err != nil {
-		t.Fatal(err)
-	}
-	replacement := filepath.Join(filepath.Dir(cache), "replacement")
-	if err := os.WriteFile(replacement, []byte("modified retained binary"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(replacement, cache); err != nil {
-		t.Fatal(err)
-	}
+	replaceProviderFixture(t, cache, []byte("modified retained binary"))
 	before, err := os.ReadFile(published.JournalPath)
 	if err != nil {
 		t.Fatal(err)
