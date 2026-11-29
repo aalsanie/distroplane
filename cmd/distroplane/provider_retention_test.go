@@ -107,7 +107,11 @@ func TestTamperedRetainedProviderNeverFallsBackToInstalledBinary(t *testing.T) {
 	if err := os.Chmod(cache, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cache, []byte("modified retained binary"), 0700); err != nil {
+	replacement := filepath.Join(filepath.Dir(cache), "replacement")
+	if err := os.WriteFile(replacement, []byte("modified retained binary"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, cache); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(published.JournalPath)
