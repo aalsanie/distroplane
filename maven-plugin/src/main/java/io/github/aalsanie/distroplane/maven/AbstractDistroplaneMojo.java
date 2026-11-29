@@ -19,7 +19,7 @@ abstract class AbstractDistroplaneMojo extends AbstractMojo {
     protected MavenSession session;
     @Parameter(property = "distroplane.config", defaultValue = "distroplane.json")
     protected String config;
-    @Parameter(property = "distroplane.cliVersion", defaultValue = "0.9.3")
+    @Parameter(property = "distroplane.cliVersion", defaultValue = "1.0.0")
     protected String cliVersion;
     @Parameter(property = "distroplane.archiveSha256")
     protected String archiveSha256;

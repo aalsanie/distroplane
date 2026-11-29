@@ -12,6 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+if sys.platform != "linux":
+    raise unittest.SkipTest("Linux installer tests require Linux and fcntl")
+
 SCRIPT = Path(__file__).with_name("install-linux.py")
 spec = importlib.util.spec_from_file_location("linux_install", SCRIPT)
 module = importlib.util.module_from_spec(spec)

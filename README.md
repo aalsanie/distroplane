@@ -4,6 +4,8 @@
 
 Publish prebuilt releases to npm, SDKMAN, Homebrew, and WinGet.
 
+These examples target CLI 1.0.0 and Java plugins 1.1.0. For versions available to install today, see [CLI releases](https://github.com/aalsanie/distroplane/releases/latest), [Maven Central](https://central.sonatype.com/artifact/io.github.aalsanie/distroplane-maven-plugin), and the [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.aalsanie.distroplane).
+
 ## Install
 
 ```sh
@@ -28,7 +30,7 @@ distroplane doctor
 distroplane publish
 ```
 
-Follow the prompts to choose a destination, provide its required metadata and approve the release. Credentials stay in environment variables, not configuration files.
+Choose a destination in `init`, set the credential it names, then review the plan in `publish`.
 
 To check or continue an existing release:
 
@@ -37,9 +39,9 @@ distroplane status
 distroplane resume
 ```
 
-Pending means publication is not settled. Keep `.distroplane/`, the original configuration and artifact bytes; resume the same run instead of publishing again.
+Pending means the destination has yet to confirm publication. Keep `.distroplane/`, the original configuration and the artifact so you can resume the same run.
 
-For the next release, build to a new artifact path. With a CLI supporting `--update` (current source, not 0.9.3):
+For the next release, build the new artifact at a different path and run
 
 ```sh
 distroplane init --update
@@ -54,21 +56,21 @@ Select earlier runs with `status --release ID` or `resume --release ID`. [CLI us
 <details>
 <summary>Maven configuration and usage</summary>
 
-Add the [published Maven plugin](https://central.sonatype.com/artifact/io.github.aalsanie/distroplane-maven-plugin/1.0.1) to `<build><plugins>` in your `pom.xml`:
+Add the [Maven plugin](https://central.sonatype.com/artifact/io.github.aalsanie/distroplane-maven-plugin) to `<build><plugins>` in your `pom.xml`:
 
 ```xml
 <plugin>
   <groupId>io.github.aalsanie</groupId>
   <artifactId>distroplane-maven-plugin</artifactId>
-  <version>1.0.1</version>
+  <version>1.1.0</version>
   <configuration>
-    <cliVersion>0.9.3</cliVersion>
+    <cliVersion>1.0.0</cliVersion>
     <config>distroplane.json</config>
   </configuration>
 </plugin>
 ```
 
-With a prebuilt artifact and `distroplane.json`, run `mvn io.github.aalsanie:distroplane-maven-plugin:1.0.1:plan` to review a release. [Maven usage](maven-plugin/README.md).
+With a prebuilt artifact and `distroplane.json`, run `mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:plan` to review a release. [Maven usage](maven-plugin/README.md).
 
 </details>
 
@@ -77,15 +79,15 @@ With a prebuilt artifact and `distroplane.json`, run `mvn io.github.aalsanie:dis
 <details>
 <summary>Gradle configuration and usage</summary>
 
-Apply the [published Gradle plugin](https://plugins.gradle.org/plugin/io.github.aalsanie.distroplane/1.0.0) to the root project:
+Apply the [Gradle plugin](https://plugins.gradle.org/plugin/io.github.aalsanie.distroplane) to the root project:
 
 ```groovy
 plugins {
-    id 'io.github.aalsanie.distroplane' version '1.0.0'
+    id 'io.github.aalsanie.distroplane' version '1.1.0'
 }
 
 distroplane {
-    cliVersion = '0.9.3'
+    cliVersion = '1.0.0'
     config = 'distroplane.json'
 }
 ```
@@ -102,11 +104,11 @@ With a prebuilt artifact and `distroplane.json`, run `gradle distroplanePlan`. [
 Publish a prebuilt artifact from a GitHub Actions workflow:
 
 ```yaml
-- uses: aalsanie/distroplane@73e97ccbeb0c05ed1a82d836f2d3bba3ff7bc0f4 # v0.9.3
+- uses: aalsanie/distroplane@58132454dc7b276d7f3d25989686f0db41869836 # reviewed Action source
   env:
     NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
   with:
-    version: 0.9.3
+    version: 1.0.0
     command: publish
     approve: 'true'
     credential-mappings: npm-publish=NPM_TOKEN

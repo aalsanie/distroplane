@@ -66,8 +66,6 @@ class ProtocolConformance(unittest.TestCase):
                                   for name in ("fake", "npm", "sdkman", "homebrew", "winget")]:
             if not path.is_file():
                 raise AssertionError("missing independent binary: " + str(path))
-        if os.name == "nt":
-            raise unittest.SkipTest("external script executable integration requires a POSIX runner")
 
     def run_external(self, message, mode="normal", **kwargs):
         return invoke([sys.executable, str(FIXTURE), "--mode", mode], message, **kwargs)
@@ -266,6 +264,7 @@ class ProtocolConformance(unittest.TestCase):
         )
         return process, config
 
+    @unittest.skipIf(os.name == "nt", "provider fixture uses a POSIX shebang")
     def test_cli_uses_independent_provider_and_reconciles_without_republish(self):
         with tempfile.TemporaryDirectory() as tmp:
             audit = Path(tmp) / "effects.log"
@@ -293,6 +292,7 @@ class ProtocolConformance(unittest.TestCase):
             self.assertEqual(reconciled.returncode, 0, reconciled.stderr.decode(errors="replace"))
             self.assertEqual(audit.read_text(), "apply\n", "CLI reconciliation republished")
 
+    @unittest.skipIf(os.name == "nt", "provider fixture uses a POSIX shebang")
     def test_cli_accepts_unknown_optional_provider_response_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             result, _ = self.cli_plan(tmp, mode="optional-fields")
@@ -303,6 +303,7 @@ class ProtocolConformance(unittest.TestCase):
             self.assertNotIn("futureOptional", plan)
             self.assertEqual(len(plan["operations"]), 1)
 
+    @unittest.skipIf(os.name == "nt", "provider fixture uses a POSIX shebang")
     def test_cli_rejects_invalid_external_provider_responses(self):
         cases = ("wrong-id", "wrong-version", "wrong-operation", "malformed",
                  "oversized", "empty", "crash", "dual-envelope",

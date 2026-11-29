@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.0]
+
+- Guide first and subsequent releases with validated setup prompts, `init --update`, readiness diagnostics and explicit approval of an immutable publication preview.
+- Recover interrupted reconciliation under a new lease; abort provider input when durable dispatch fails; bound provider execution and process cleanup.
+- Verify retained provider bytes and destination publication evidence; transfer the original run between trusted CI jobs with verified recovery bundles.
+- Disable new ambiguous-publication retry grants. Preserve old run files and reconcile; an unused historical grant requires manual recovery. Do not downgrade to bypass this protection.
+- Write saved plan schema 2 with provider-authored review fields; continue reading schema 1 without changing its identity. Older clients cannot read schema 2 plans.
+- Add native installer and Java adapter checks, external protocol consumers, crash-boundary tests and executable README examples. See the [1.x compatibility contract](docs/compatibility.md).
+
 ## [0.9.3]
 
 - Build CLI and providers with Go 1.27.3; verify embedded compiler, module, target, CGO and trimpath before release packaging.

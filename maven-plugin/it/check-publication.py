@@ -87,7 +87,9 @@ def run():
     assert 'push:' not in workflow and 'pull_request:' not in workflow
     assert 'environment: maven-central' in workflow
     assert "inputs.confirmation == 'STAGE'" in workflow
-    assert 'git merge-base --is-ancestor HEAD origin/main' in workflow
+    assert 'git merge-base --is-ancestor HEAD FETCH_HEAD' in workflow
+    assert 'tag="refs/tags/maven-plugin/v${VERSION}"' in workflow
+    assert 'git rev-parse "${tag}^{commit}"' in workflow
     assert 'autoPublish>false' not in workflow # configured in profile, not overridden in workflow
     assert '-Pcentral-release' in workflow and ' deploy' in workflow and 'project.build.outputTimestamp' in workflow
     assert 'mvn -B -ntp -U' in consumer

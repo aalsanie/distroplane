@@ -84,9 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           repo="$RUNNER_TEMP/maven-it-repository"
-          before="$(sha256sum maven-plugin/target/distroplane-maven-plugin-1.0.1-SNAPSHOT.jar | cut -d' ' -f1)"
+          before="$(sha256sum maven-plugin/target/distroplane-maven-plugin-1.1.0-SNAPSHOT.jar | cut -d' ' -f1)"
           mvn -B -ntp "-Dmaven.repo.local=$repo" -f maven-plugin/pom.xml clean package
-          after="$(sha256sum maven-plugin/target/distroplane-maven-plugin-1.0.1-SNAPSHOT.jar | cut -d' ' -f1)"
+          after="$(sha256sum maven-plugin/target/distroplane-maven-plugin-1.1.0-SNAPSHOT.jar | cut -d' ' -f1)"
           test "$before" = "$after"
       - name: Verify resolved runtime dependency versions and negative fixtures
         if: ${{ matrix.os == 'ubuntu-latest' && matrix.java == '17' }}

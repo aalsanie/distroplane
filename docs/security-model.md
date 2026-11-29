@@ -1,23 +1,16 @@
 # Security model
 
-Distroplane trusts the local OS account, filesystem, configured provider executables, and destination services. A provider runs as a subprocess of the invoking user: this narrows environment/credential exposure, but **does not** isolate filesystem or network access. Do not run untrusted providers or pull-request configuration with publication secrets.
+Run reviewed providers and configurations under a trusted OS account. A provider inherits that account’s filesystem and network access. Keep publication credentials away from untrusted pull requests.
 
-## Integrity and execution boundaries
-
-Plans bind artifact hashes and sizes, provider identity/version, and provider executable SHA-256. Execution verifies artifact contents and the selected provider binary. This protects against accidental changes between planning and execution; plans are content-addressed but **not signed**. Protect reviewed plans and configuration at the approval boundary.
-
-Before handing a side-effecting request to a provider, the host persists a journal dispatch event. Unknown post-dispatch outcomes require reconciliation. The journal is checksummed, synchronized, and locked against concurrent writers, but an attacker who controls its files can rewrite the history. Evidence exports inherit that limitation and are not signed or independently verified against destinations.
+| Boundary | What Distroplane checks | What you control |
+| --- | --- | --- |
+| Plan | Artifact digest and size, provider identity and executable digest | Protect the reviewed plan and configuration. Plan IDs are content hashes. |
+| Provider process | Scoped environment, credential-name collisions, time and payload limits | Trust the executable to handle its own credentials. |
+| Recovery and evidence | Durable dispatch records, journal checksums and an exclusive writer | Protect the state directory and trust the origin of restored bundles. A local writer can replace history. |
+| Action installer | HTTPS downloads and checksums from the selected release | The `binary` input runs the executable you supply. [Verify release provenance](release-verification.md#manual-archive-installation). |
 
 ## Credentials
 
-Providers receive an allowlisted process environment plus only the credential references declared for that invocation. The host rejects environment-name collisions and resolves secrets immediately before execution. Journal/evidence records carry credential reference metadata, not intentional secret values; exact resolved secret bytes are redacted from handled errors, diagnostics, and result fields.
+Store credentials in environment variables and put only their reference names in configuration. Plans persist configuration and provider payloads. The host redacts exact resolved secret values from handled output. Each provider still has to keep secrets out of its diagnostics and results. For GitHub-hosted npm publication, use the [trusted-publishing example](github-actions.md#npm-trusted-publishing).
 
-These measures do not prevent a malicious provider from reading accessible files, using the network, or encoding secrets to evade exact-value redaction. Never store passwords or tokens directly in opaque provider configuration or payloads: configuration and intent are persisted in plans.
-
-## Release assets and GitHub Actions
-
-The Action downloads executables over HTTPS and verifies each against `SHA256SUMS` from the same **unsigned** GitHub release. This is not an independent supply-chain signature. Supplying the Action's `binary` input bypasses managed installation and checksum verification.
-
-`oidc: required` checks the availability of GitHub's OIDC request environment; it does not request or validate an ID token. The npm provider can exchange a separately provided npm-audience token for trusted publication.
-
-Provider-reported `PUBLISHED` is not uniform proof of downstream availability. SDKMAN may report API acceptance; WinGet requires subsequent destination observation. See the [provider guides](configuration.md). Report vulnerabilities using [private vulnerability reporting](../SECURITY.md).
+Evidence describes observations recorded by each provider. For example, SDKMAN can report API acceptance while WinGet waits for matching manifests in the destination repository. [Provider guides](configuration.md) · [Private vulnerability reporting](../SECURITY.md).

@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   stage:
-    if: ${{ inputs.confirmation == 'STAGE' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'STAGE' }}
     environment: maven-central
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -40,6 +40,17 @@ jobs:
           ref: maven-plugin/v${{ inputs.version }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify annotated plugin tag and main lineage
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="refs/tags/maven-plugin/v${VERSION}"
+          test "$(git cat-file -t "$tag")" = tag
+          test "$(git rev-parse "${tag}^{commit}")" = "$(git rev-parse HEAD)"
+          git fetch --no-tags origin refs/heads/main
+          git merge-base --is-ancestor HEAD FETCH_HEAD
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -55,22 +66,14 @@ jobs:
           go build -o "$RUNNER_TEMP/distroplane-adapter-fixture" ./maven-plugin/it/fixture-cli/main.go
           echo "DISTROPLANE_FIXTURE_BINARY=$RUNNER_TEMP/distroplane-adapter-fixture" >> "$GITHUB_ENV"
           echo "DISTROPLANE_UNAPPROVED_CANARY=unapproved-fixture-value" >> "$GITHUB_ENV"
-      - name: Verify release tag, approval lineage and identity
+      - name: Require published native CLI release before Maven Central staging
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git describe --tags --exact-match)" = "maven-plugin/v${VERSION}"
-          git fetch --no-tags origin main
-          git merge-base --is-ancestor HEAD origin/main
           python3 maven-plugin/it/check-publication.py --release-version "$VERSION"
-      - name: Require published native CLI release before Maven Central staging
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
           cli_version="$(python3 maven-plugin/it/check-publication.py --print-cli-version)"
           export CLI_VERSION="$cli_version"
           gh release view "v$cli_version" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets |

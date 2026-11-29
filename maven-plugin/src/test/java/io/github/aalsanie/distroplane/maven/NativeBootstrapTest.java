@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class NativeBootstrapTest {
     @TempDir Path temp;
-    private static final String VERSION = "0.9.3";
+    private static final String VERSION = "1.0.0";
 
     private static String sha(byte[] bytes) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));

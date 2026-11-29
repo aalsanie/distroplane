@@ -59,7 +59,7 @@ final class DistroplaneTaskTest {
             assertSame(options, entry.getOptions());
             assertTrue(entry.getTaskDependencies().getDependencies(entry).isEmpty());
         }
-        assertEquals("0.9.3", options.getCliVersion().get());
+        assertEquals("1.0.0", options.getCliVersion().get());
         assertEquals(900, options.getTimeoutSeconds().get());
         assertFalse(options.getApprove().get());
         assertFalse(options.getDoctorRemote().get());

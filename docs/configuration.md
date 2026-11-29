@@ -1,6 +1,6 @@
 # Configuration
 
-Run `distroplane init` to create `distroplane.json`. It finds prebuilt artifacts in common build folders and asks for missing information. To skip prompts, specify the destination, release, artifact, and required metadata using `distroplane init --help`.
+Run `distroplane init` to generate `distroplane.json` from a prebuilt artifact. For scripts, see the [noninteractive example](cli.md).
 
 A minimal npm example (using a package tarball created by `npm pack`):
 
@@ -26,10 +26,10 @@ A minimal npm example (using a package tarball created by `npm pack`):
 }
 ```
 
-Set `NPM_TOKEN` in your environment; never paste a token into JSON. `npm-publish` is a **credential reference**, not the token itself. For multiple accounts, map credentials explicitly with `credentialSources` or `--credential REF=ENV`.
+Set `NPM_TOKEN` in your environment. To use a different account, map the credential reference to its environment variable:
 
-Other destinations: [SDKMAN](../providers/sdkman/README.md) · [Homebrew](../providers/homebrew/README.md) · [WinGet](../providers/winget/README.md). Each needs its own artifact and destination metadata; Distroplane never guesses your package name, release URL, or credentials.
+```sh
+distroplane doctor --credential npm-publish=RELEASE_NPM_TOKEN
+```
 
-Use `distroplane doctor` to check readiness, then `distroplane publish` to review and approve.
-
-[CLI and recovery](cli.md)
+For destination-specific fields, see [npm](../providers/npm/README.md), [SDKMAN](../providers/sdkman/README.md), [Homebrew](../providers/homebrew/README.md), and [WinGet](../providers/winget/README.md). Custom executables use the [schema-1 provider interface](architecture.md#write-a-provider).

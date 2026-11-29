@@ -1,5 +1,9 @@
 """Check that user-facing documentation links stay valid."""
+import json
 import re
+import shlex
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -16,6 +20,20 @@ def markdown_files():
 
 
 class DocumentationTest(unittest.TestCase):
+    def test_provider_authoring_example(self):
+        guide = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
+        command = next(line for line in guide.splitlines() if line.startswith("printf "))
+        sender, reader = command.split(" | ", 1)
+        program, fixture = shlex.split(reader)
+        self.assertEqual(program, "python3")
+        _, _, message = shlex.split(sender)
+        result = subprocess.run([sys.executable, ROOT / fixture], input=message + "\n",
+                                text=True, capture_output=True, check=True, timeout=10)
+        response = json.loads(result.stdout)
+        self.assertEqual((response["operation"], response["requestId"], response["status"]),
+                         ("describe", json.loads(message)["requestId"], "ok"))
+        self.assertIn("reconcile", response["payload"]["capabilities"])
+
     def test_local_links(self):
         for source in markdown_files():
             fenced = False
@@ -50,16 +68,12 @@ class DocumentationTest(unittest.TestCase):
         self.assertIn(f"$env:VERSION = '{version}'", windows)
         linux = (ROOT / "docs/release-verification.md").read_text(encoding="utf-8")
         self.assertIn(f"/v{version}/scripts/install-linux.py", linux)
-        # The published adapter examples use the independently tested CLI pin.
-        adapter_cli = "0.9.3"
-        for name in ("README.md", "maven-plugin/README.md"):
-            contents = (ROOT / name).read_text(encoding="utf-8")
-            self.assertEqual(re.findall(r"<cliVersion>([^<]+)</cliVersion>", contents), [adapter_cli])
-            self.assertEqual(re.findall(r"<artifactId>distroplane-maven-plugin</artifactId>\s*<version>([^<]+)</version>", contents), ["1.0.1"])
-        for name in ("README.md", "gradle-plugin/README.md"):
-            contents = (ROOT / name).read_text(encoding="utf-8")
-            self.assertEqual(re.findall(r"cliVersion = '([^']+)'", contents), [adapter_cli])
-            self.assertEqual(re.findall(r"id 'io\.github\.aalsanie\.distroplane' version '([^']+)'", contents), ["1.0.0"])
+        # Setup lives once in README; adapter guides own detailed usage.
+        contents = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"<cliVersion>([^<]+)</cliVersion>", contents), [version])
+        self.assertEqual(re.findall(r"cliVersion = '([^']+)'", contents), [version])
+        self.assertEqual(re.findall(r"<artifactId>distroplane-maven-plugin</artifactId>\s*<version>([^<]+)</version>", contents), ["1.1.0"])
+        self.assertEqual(re.findall(r"id 'io\.github\.aalsanie\.distroplane' version '([^']+)'", contents), ["1.1.0"])
 
     def test_action_examples_use_reviewed_immutable_refs(self):
         for name, count in (("README.md", 1), ("docs/github-actions.md", 2)):
@@ -77,12 +91,9 @@ class DocumentationTest(unittest.TestCase):
             value = line.strip().removeprefix("- ")
             if value.startswith(("uses:", "version:", "command:", "approve:", "credential-mappings:")):
                 self.assertIn(value, workflow)
-        self.assertEqual(re.search(r"(?ms)^```xml\n(.*?)^```$", readme).group(1),
-                         re.search(r"(?ms)^```xml\n(.*?)^```$",
-                                   (ROOT / "maven-plugin/README.md").read_text(encoding="utf-8")).group(1))
-        self.assertEqual(re.search(r"(?ms)^```groovy\n(.*?)^```$", readme).group(1),
-                         re.search(r"(?ms)^```groovy\n(.*?)^```$",
-                                   (ROOT / "gradle-plugin/README.md").read_text(encoding="utf-8")).group(1))
+        for adapter in ("maven-plugin", "gradle-plugin"):
+            guide = (ROOT / adapter / "README.md").read_text(encoding="utf-8")
+            self.assertIn("../README.md#" + adapter, guide)
         contents = (ROOT / "docs/github-actions.md").read_text(encoding="utf-8")
         for name in ("run-id", "recovery-plan-id", "recovery-artifact-id"):
             self.assertIn(name + ": ${{ needs.publish.outputs.", contents)

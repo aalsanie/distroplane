@@ -1,5 +1,10 @@
 """Prevent manual release rehearsals from gaining publication privileges."""
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -18,6 +23,41 @@ class ReleaseWorkflowTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.content = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_maven_stage_requires_its_annotated_tag_on_main(self):
+        workflow = (WORKFLOW.parent / "maven-central-stage.yml").read_text(encoding="utf-8")
+        step = workflow.split("      - name: Verify annotated plugin tag and main lineage\n", 1)[1]
+        commands = textwrap.dedent(step.split("        run: |\n", 1)[1].split("      - ", 1)[0])
+        bash = shutil.which("bash")
+        if os.name == "nt":
+            git = Path(shutil.which("git")).resolve()
+            bash = git.parent.parent / "bin/bash.exe"
+            if not bash.is_file():
+                self.skipTest("Git Bash required for this workflow step")
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                                "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false", *args],
+                               cwd=directory, check=True, capture_output=True)
+
+            def accepted(version):
+                result = subprocess.run([bash, "-c", commands], cwd=directory, capture_output=True,
+                                        env={**os.environ, "VERSION": version}, timeout=30)
+                return result.returncode == 0
+
+            git("init", "-b", "main")
+            git("commit", "--allow-empty", "-m", "candidate")
+            git("remote", "add", "origin", Path(directory).as_uri())
+            for tag in ("v1.0.0", "gradle-plugin/v1.1.0", "maven-plugin/v1.1.0"):
+                git("tag", "-a", tag, "-m", tag)
+            self.assertTrue(accepted("1.1.0"))
+            git("tag", "maven-plugin/v1.1.1")
+            self.assertFalse(accepted("1.1.1"))
+            git("switch", "-c", "unmerged")
+            git("commit", "--allow-empty", "-m", "unmerged")
+            self.assertFalse(accepted("1.1.0"))  # Checked-out commit differs.
+            git("tag", "-a", "maven-plugin/v1.1.2", "-m", "unmerged")
+            self.assertFalse(accepted("1.1.2"))
 
     def test_rehearsal_requires_main_and_confirmation(self):
         self.assertIn("workflow_dispatch:", self.content)

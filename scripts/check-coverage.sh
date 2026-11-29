@@ -6,7 +6,11 @@ profile="${COVERAGE_PROFILE:-coverage.out}"
 packages_file="${COVERAGE_PACKAGES_FILE:-coverage-packages.txt}"
 
 rm -f "$profile" "$packages_file"
-go test ./... -covermode=atomic -coverprofile="$profile" | tee "$packages_file"
+# The Java adapter suites execute this controlled CLI as test input. Measure
+# every production package, including any newly added one.
+module="$(go list -m)"
+packages="$(go list ./... | grep -vxF "$module/maven-plugin/it/fixture-cli")"
+go test -covermode=atomic -coverprofile="$profile" $packages | tee "$packages_file"
 
 failed=0
 while IFS= read -r line; do

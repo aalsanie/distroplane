@@ -63,7 +63,7 @@ class GradlePublishWorkflowTest(unittest.TestCase):
     def test_publication_identity_and_compatibility(self):
         self.assertIn('id("com.gradle.plugin-publish") version "2.2.1"', self.build)
         self.assertIn('providers.environmentVariable("DISTROPLANE_GRADLE_PLUGIN_VERSION")', self.build)
-        self.assertIn('"1.0.0-SNAPSHOT"', self.build)
+        self.assertIn('"1.1.0-SNAPSHOT"', self.build)
         self.assertIn('id = "io.github.aalsanie.distroplane"', self.build)
         self.assertIn('configurationCache = false', self.build)
         self.assertIn('isolatedProjects = false', self.build)

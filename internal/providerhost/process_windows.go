@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -22,10 +23,8 @@ func terminateProcessTree(process *os.Process) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "taskkill", "/PID", strconv.Itoa(process.Pid), "/T", "/F")
-	command.WaitDelay = time.Second
-	err := command.Run()
-	if err == nil {
+	command, err := systemTaskkill(ctx, process.Pid)
+	if err == nil && command.Run() == nil {
 		return nil
 	}
 	if killErr := process.Kill(); killErr == nil || errors.Is(killErr, os.ErrProcessDone) {
@@ -33,6 +32,20 @@ func terminateProcessTree(process *os.Process) error {
 	} else {
 		return killErr
 	}
+}
+
+func systemTaskkill(ctx context.Context, pid int) (*exec.Cmd, error) {
+	var path [syscall.MAX_PATH + 1]uint16
+	n, _, err := getSystemDirectory.Call(uintptr(unsafe.Pointer(&path[0])), uintptr(len(path)))
+	if n == 0 || n >= uintptr(len(path)) {
+		return nil, fmt.Errorf("locate Windows system directory: %w", err)
+	}
+	directory := syscall.UTF16ToString(path[:n])
+	command := exec.CommandContext(ctx, filepath.Join(directory, "taskkill.exe"), "/PID", strconv.Itoa(pid), "/T", "/F")
+	command.Dir = directory
+	command.Env = []string{"SystemRoot=" + filepath.Dir(directory)}
+	command.WaitDelay = time.Second
+	return command, nil
 }
 
 const (
@@ -43,6 +56,7 @@ const (
 
 var (
 	kernel32                 = syscall.NewLazyDLL("kernel32.dll")
+	getSystemDirectory       = kernel32.NewProc("GetSystemDirectoryW")
 	createJobObject          = kernel32.NewProc("CreateJobObjectW")
 	setInformationJobObject  = kernel32.NewProc("SetInformationJobObject")
 	assignProcessToJobObject = kernel32.NewProc("AssignProcessToJobObject")

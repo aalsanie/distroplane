@@ -2,19 +2,7 @@
 
 Run Distroplane from Maven 3.9+ with JDK 17+. Publication is opt-in and never attached to the normal build lifecycle.
 
-Add the plugin to `<build><plugins>`:
-
-```xml
-<plugin>
-  <groupId>io.github.aalsanie</groupId>
-  <artifactId>distroplane-maven-plugin</artifactId>
-  <version>1.0.1</version>
-  <configuration>
-    <cliVersion>0.9.3</cliVersion>
-    <config>distroplane.json</config>
-  </configuration>
-</plugin>
-```
+Use the [setup example in the README](../README.md#maven-plugin).
 
 ## Usage
 
@@ -22,26 +10,26 @@ Build your artifacts and review the release:
 
 ```sh
 mvn package
-mvn io.github.aalsanie:distroplane-maven-plugin:1.0.1:validate
-mvn io.github.aalsanie:distroplane-maven-plugin:1.0.1:plan
+mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:validate
+mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:plan
 ```
 
 Approve publication explicitly with `-Ddistroplane.approve=true` or `-Ddistroplane.confirmPlan=<exact-id>`:
 
 ```sh
-mvn -Ddistroplane.approve=true io.github.aalsanie:distroplane-maven-plugin:1.0.1:publish
+mvn -Ddistroplane.approve=true io.github.aalsanie:distroplane-maven-plugin:1.1.0:publish
 ```
 
 Inspect or continue the original run:
 
 ```sh
-mvn io.github.aalsanie:distroplane-maven-plugin:1.0.1:status
-mvn io.github.aalsanie:distroplane-maven-plugin:1.0.1:resume
+mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:status
+mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:resume
 ```
 
 Pending releases fail the goal with CLI exit code 4. After a timeout or interruption, inspect the original run before resuming; do not start another publication.
 
-The `init` goal requires explicit destination, release, artifact and required metadata (use `<initFields>` for nonsecret provider options). The source also provides `doctor`, not yet available in the published plugin.
+The `init` goal requires explicit destination, release, artifact and required metadata (use `<initFields>` for nonsecret provider options). Use `doctor` to check local readiness.
 
 ## CLI installation
 
@@ -90,4 +78,4 @@ The `central-release` profile signs and stages artifacts for manual Central Port
 - `MAVEN_GPG_PRIVATE_KEY`
 - `MAVEN_GPG_PASSPHRASE`
 
-After publication, run the [clean consumer workflow](../.github/workflows/maven-central-consumer.yml) for the released version.
+After promotion, verify the published plugin with the [clean consumer workflow](../.github/workflows/maven-central-consumer.yml).

@@ -10,7 +10,7 @@ public final class DistroplanePlugin implements Plugin<Project> {
         if (project != project.getRootProject()) throw new GradleException("Apply Distroplane only to the root project");
         DistroplaneExtension options = project.getExtensions().create("distroplane", DistroplaneExtension.class);
         options.getConfig().convention("distroplane.json");
-        options.getCliVersion().convention("0.9.3");
+        options.getCliVersion().convention("1.0.0");
         options.getTimeoutSeconds().convention(900);
         options.getArtifactTasks().convention(java.util.Map.of());
         options.getCredentialMappings().convention(java.util.Map.of());

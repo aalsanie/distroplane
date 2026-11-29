@@ -425,19 +425,36 @@ func TestDriverRejectsReplacedProviderExecutable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	copyPath := filepath.Join(t.TempDir(), "provider-copy"+filepath.Ext(source))
-	if err := os.WriteFile(copyPath, data, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	digest, _, err := (planner.FileHasher{}).Hash(copyPath)
+	digest, _, err := (planner.FileHasher{}).Hash(source)
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := helperClient(t, "normal", nil)
-	driver, err := NewDriver(client, []Binding{{Provider: testProviderRef(t), Executable: copyPath, Digest: digest}})
-	if err != nil {
-		t.Fatalf("original provider rejected: %v", err)
+	// Each scenario starts with a fresh binding and executable.
+	newCopy := func() (string, *Driver) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "provider-copy"+filepath.Ext(source))
+		if err := os.WriteFile(path, data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		driver, err := NewDriver(client, []Binding{{Provider: testProviderRef(t), Executable: path, Digest: digest}})
+		if err != nil {
+			t.Fatalf("original provider rejected: %v", err)
+		}
+		return path, driver
 	}
+	replaceCopy := func(path string) {
+		t.Helper()
+		// Install new bytes as an updater would, even if the old image is mapped.
+		replacement := path + ".next"
+		if err := os.WriteFile(replacement, append(data, 0), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(replacement, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	copyPath, driver := newCopy()
 	request := testExecutorRequest(t, "normal", true, nil)
 	if result, err := driver.Apply(context.Background(), request); err != nil || result.State != domain.StatePublished {
 		t.Fatalf("digest-bound provider failed before replacement: result=%+v err=%v", result, err)
@@ -448,17 +465,7 @@ func TestDriverRejectsReplacedProviderExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer preparation.Release()
-	file, err := os.OpenFile(copyPath, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.Write([]byte{0}); err != nil {
-		_ = file.Close()
-		t.Fatal(err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
+	replaceCopy(copyPath)
 	if _, err := driver.Apply(preparation.Context, request); err == nil || !strings.Contains(err.Error(), "digest does not match plan") {
 		t.Fatalf("provider replacement after preparation accepted: %v", err)
 	}
@@ -469,13 +476,7 @@ func TestDriverRejectsReplacedProviderExecutable(t *testing.T) {
 		t.Fatalf("replaced provider accepted during preparation: %v", err)
 	}
 
-	if err := os.WriteFile(copyPath, data, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	driver, err = NewDriver(client, []Binding{{Provider: testProviderRef(t), Executable: copyPath, Digest: digest}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	copyPath, driver = newCopy()
 	preparation, err = driver.Prepare(context.Background(), request, executor.DriverApply)
 	if err != nil {
 		t.Fatal(err)
@@ -488,13 +489,7 @@ func TestDriverRejectsReplacedProviderExecutable(t *testing.T) {
 		t.Fatalf("removed provider executable accepted: %v", err)
 	}
 
-	if err := os.WriteFile(copyPath, data, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	driver, err = NewDriver(client, []Binding{{Provider: testProviderRef(t), Executable: copyPath, Digest: digest}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	copyPath, driver = newCopy()
 	reconcileRequest := testExecutorRequest(t, "normal", true, &executor.Previous{
 		State:         domain.StateWaitingExternal,
 		ProviderState: "pending",
@@ -505,17 +500,7 @@ func TestDriverRejectsReplacedProviderExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reconcilePreparation.Release()
-	file, err = os.OpenFile(copyPath, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.Write([]byte{0}); err != nil {
-		_ = file.Close()
-		t.Fatal(err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
+	replaceCopy(copyPath)
 	if _, err := driver.Reconcile(reconcilePreparation.Context, reconcileRequest); err == nil || !strings.Contains(err.Error(), "digest does not match plan") {
 		t.Fatalf("provider replacement after reconcile preparation accepted: %v", err)
 	}

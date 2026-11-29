@@ -58,8 +58,9 @@ class Compatibility(unittest.TestCase):
     def setUpClass(cls):
         cls.cli = Path(os.environ["DISTROPLANE_CONSUMER_CLI"]).resolve(strict=True)
         cls.legacy = Path(os.environ["DISTROPLANE_LEGACY_BIN"]).resolve(strict=True)
-        cls.old_cli = cls.legacy / "distroplane"
-        cls.old_provider = cls.legacy / "distroplane-provider-fake"
+        suffix = ".exe" if os.name == "nt" else ""
+        cls.old_cli = cls.legacy / ("distroplane" + suffix)
+        cls.old_provider = cls.legacy / ("distroplane-provider-fake" + suffix)
 
     def test_inventory_preserves_scalar_reader(self):
         inventory = read_json(ROOT / "protocol/schema/v1/compatibility.json")
@@ -169,7 +170,7 @@ class Compatibility(unittest.TestCase):
             root = Path(directory)
             artifact = root / "app.bin"
             artifact.write_bytes(b"historical release artifact\n")
-            provider = root / "distroplane-provider-fake"
+            provider = root / self.old_provider.name
             shutil.copy2(self.old_provider, provider)
             config = root / "distroplane.json"
             config.write_text(json.dumps({
@@ -269,7 +270,7 @@ class Compatibility(unittest.TestCase):
             root = Path(directory)
             artifact = root / "app.bin"
             artifact.write_bytes(b"next release artifact")
-            provider = root / "distroplane-provider-fake"
+            provider = root / self.old_provider.name
             shutil.copy2(self.old_provider, provider)
             config = root / "distroplane.json"
             config.write_text(json.dumps({

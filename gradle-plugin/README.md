@@ -2,24 +2,35 @@
 
 Run Distroplane from Gradle 8.14.6 or 9.8.2 with Java 17+. Apply the plugin to the root project. Publication tasks are never attached to the build lifecycle.
 
-```groovy
-plugins {
-    id 'io.github.aalsanie.distroplane' version '1.0.0'
-}
-
-distroplane {
-    cliVersion = '0.9.3'
-    config = 'distroplane.json'
-}
-```
+Use the [setup example in the README](../README.md#gradle-plugin).
 
 ## Usage
 
-Build your artifacts, then review the release with `gradle distroplanePlan`. To publish, set either `approve = true` or `confirmPlan = '<exact plan ID>'` and run `gradle distroplanePublish`.
+Build artifacts, then check and review:
 
-Use `distroplaneStatus` to inspect a run and `distroplaneResume` to continue it. Pending releases fail the task with CLI exit code 4; resume the original run rather than publishing again. Select a run with `release` or `run`, and use `reconcileOnly` for read-only reconciliation.
+```sh
+gradle distroplaneDoctor
+gradle distroplanePlan
+```
 
-`distroplaneValidate` checks configuration. `distroplaneInit` requires `initDestination`, `initRelease` and any required nonsecret `initFields`. The source also provides `distroplaneDoctor`, not yet available in the published plugin.
+Approve the exact plan ID in your configuration, then run `gradle distroplanePublish`:
+
+```groovy
+distroplane {
+    confirmPlan = 'sha256-REVIEWED_PLAN_HASH'
+}
+```
+
+`approve = true` instead authorizes the current plan without a preselected ID.
+
+```sh
+gradle distroplaneStatus
+gradle distroplaneResume
+```
+
+Pending releases fail with CLI exit code 4. Use `run` or `release` to select the original run; `reconcileOnly = true` observes without dispatch. See [recovery](../docs/cli.md#check-and-resume).
+
+`distroplaneValidate` checks configuration. `distroplaneInit` requires `initDestination`, `initRelease` and required nonsecret `initFields`.
 
 ## CLI installation
 

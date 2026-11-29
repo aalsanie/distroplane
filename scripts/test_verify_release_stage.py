@@ -28,8 +28,8 @@ def fixture(directory, version="0.9.2", stable=True):
         "schemaVersion": "2", "version": version, "commit": COMMIT,
         "cgoEnabled": False, "assets": entries,
     }))
-    (directory / "SHA256SUMS").write_text("".join(
-        f'{i["sha256"]}  {i["name"]}\n' for i in entries))
+    (directory / "SHA256SUMS").write_bytes("".join(
+        f'{i["sha256"]}  {i["name"]}\n' for i in entries).encode("ascii"))
     if stable:
         msis = []
         for arch in stage.ARCHES:
@@ -37,8 +37,8 @@ def fixture(directory, version="0.9.2", stable=True):
             blob = bytes.fromhex("d0cf11e0a1b11ae1") + (name * 3).encode()
             (directory / name).write_bytes(blob)
             msis.append({"name": name, "sha256": sha(blob)})
-        (directory / "MSI-SHA256SUMS").write_text("".join(
-            f'{i["sha256"]}  {i["name"]}\n' for i in msis))
+        (directory / "MSI-SHA256SUMS").write_bytes("".join(
+            f'{i["sha256"]}  {i["name"]}\n' for i in msis).encode("ascii"))
 
 
 class StageTests(unittest.TestCase):

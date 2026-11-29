@@ -17,13 +17,14 @@ jobs:
       pending: ${{ steps.publish.outputs.pending }}
       recovery: ${{ steps.publish.outputs.recovery-artifact-id }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: aalsanie/distroplane@da450287c9ebb2c566a815a105dcb59c5ead8610 # reviewed recovery interface
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Build or download the artifact at the path in distroplane.json here.
+      - uses: aalsanie/distroplane@58132454dc7b276d7f3d25989686f0db41869836 # reviewed Action source
         id: publish
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         with:
-          version: 0.9.3
+          version: 1.0.0
           command: publish
           approve: 'true'
           credential-mappings: npm-publish=NPM_TOKEN
@@ -34,11 +35,11 @@ jobs:
     if: needs.publish.outputs.pending == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: aalsanie/distroplane@da450287c9ebb2c566a815a105dcb59c5ead8610 # reviewed recovery interface
+      - uses: aalsanie/distroplane@58132454dc7b276d7f3d25989686f0db41869836 # reviewed Action source
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         with:
-          version: 0.9.3
+          version: 1.0.0
           command: resume
           restore-recovery: 'true'
           recovery-artifact-id: ${{ needs.publish.outputs.recovery }}
@@ -48,18 +49,44 @@ jobs:
           credential-mappings: npm-publish=NPM_TOKEN
 ```
 
-Build your artifact **before** this step. The recovery example pins the reviewed source Action because the schema-2 handoff inputs are not in the v0.9.3 Action tag. The CLI version is pinned separately. `approve: 'true'` authorizes real publication.
+`approve: 'true'` authorizes publication. Pin the Action by commit and the native CLI by version.
 
 ## Pending releases
 
-The example performs read-only reconciliation in a separate job with fresh credentials. It selects the exact recovery artifact, plan and run from the trusted publication job in the same workflow run. The original runner's OS, architecture and absolute `GITHUB_WORKSPACE` must match. If credentials were missing before dispatch, omit `reconcile-only` only after restoring the approved credential source.
+The second job observes the original run with fresh credentials. Required inputs come from the trusted publication job, not a replacement plan:
 
-The bundle contains the original configuration, catalog records and referenced plans/journals, selected run artifacts and retained provider executables/receipts, plus an explicitly selected local CLI binary if used. It is not a full workspace backup. npm recovery includes the exact original tarball even when its path differs from the release artifact. Custom providers needing other files must retain those separately.
+| Input | Purpose |
+| --- | --- |
+| `recovery-artifact-id` | Exact uploaded bundle |
+| `recovery-plan-id` | Original immutable intent |
+| `run-id` | Original execution history |
+| `reconcile-only: 'true'` | Observe without dispatching new operations |
 
-Recovery bundles use schema 2. An existing run requires `recovery-plan-id`, `run-id` and `command: resume`. An unclaimed reviewed plan may instead be restored with `command: publish` and matching `confirm-plan` and `recovery-plan-id`; a claimed run cannot be used for that approval. For older bundles, preserve the original state and recover with compatible trusted tools; never create a replacement run. Checksums establish consistency, not origin trust: never restore or execute an archive from an untrusted job or artifact source. The requested retention is 30 days in this example, subject to repository policy; after expiry recover from a trusted backup. Never republish merely because the bundle has expired.
+Use the same runner OS, architecture and absolute `GITHUB_WORKSPACE`. If missing credentials blocked dispatch, restore their approved source and omit `reconcile-only` to continue.
+
+The schema-2 bundle includes original configuration, catalog, referenced plans/journals, selected artifacts and retained providers. It includes npm's original tarball and an explicitly selected local CLI binary. Custom-provider auxiliary files need separate retention.
+
+Only an **unclaimed** reviewed plan can use `command: publish` with matching `confirm-plan` and `recovery-plan-id`. Existing runs require `command: resume`.
+
+Restore only trusted bundles: checksums verify consistency, not origin. The example requests 30-day retention, subject to repository policy. After expiry, or with an older bundle format, recover from a compatible trusted backup; do not republish because state is missing.
 
 ## npm trusted publishing
 
-Configure the npm package's trusted publisher for this GitHub workflow, grant the job `id-token: write`, then use `oidc: npm` and `npm-oidc-ref: npm-publish` instead of an npm token mapping. The destination must use `authentication.mode: trusted-publishing`. `oidc: required` only checks availability; it does not acquire a token.
+Register this workflow as the package's trusted publisher with direct-publish permission. Set the destination's `authentication.mode` to `trusted-publishing`. Grant job permissions:
 
-All other inputs and outputs are defined in [action.yml](../action.yml). [CLI](cli.md) · [Configuration](configuration.md)
+```yaml
+permissions:
+  contents: read
+  id-token: write
+```
+
+In the Distroplane step's `with` block, replace `credential-mappings` with:
+
+```yaml
+oidc: npm
+npm-oidc-ref: npm-publish
+```
+
+The Action obtains a fresh token for the official npm HTTPS registry on each invocation. `oidc: required` only checks availability; it does not acquire a token. Plain CLI use requires an externally supplied ID token.
+
+See [all Action inputs and outputs](../action.yml), [CLI usage](cli.md), and [configuration](configuration.md).

@@ -15,7 +15,13 @@ Run `distroplane init --destination npm` with a prebuilt package tarball. The pa
 }
 ```
 
-`artifact` names an artifact in the core release configuration. `packagePath` must be absolute and must reference the same bytes. The archive must contain `package/package.json` with a valid package name and semantic version; packages marked private are refused. Optional `tag` defaults to `latest`; optional `access` is `public` or `restricted`. Use an explicit prerelease tag when appropriate. Registries require HTTPS unless `allowInsecureHTTP` is enabled for local testing.
+| Field | Requirement |
+| --- | --- |
+| `artifact` | Named artifact in the release configuration |
+| `packagePath` | Absolute path to the same bytes; contains `package/package.json` with valid name/version; not private |
+| `tag` | Defaults to `latest`; choose a prerelease tag explicitly |
+| `access` | Optional `public` or `restricted` |
+| `registry` | HTTPS; `allowInsecureHTTP` is only for local tests |
 
 ## Authentication
 
@@ -25,7 +31,7 @@ With `mode: "token"`, map the credential reference to an environment variable at
 distroplane apply --config distroplane.json --plan PLAN.json --journal run.journal --credential npm-publish=NPM_TOKEN
 ```
 
-`mode: "trusted-publishing"` exchanges a supplied npm-audience OIDC ID token for an npm token using the [registry API](https://api-docs.npmjs.com/). Configure an existing package for direct-publish permission, not stage-only permission. The registry must permit lookup of the planned version. The provider does **not** obtain the ID token itself. In the GitHub Action, set `oidc: npm` and `npm-oidc-ref` to this destination's unique credential reference; the Action explicitly requests a fresh GitHub ID token with audience `npm:registry.npmjs.org` under `permissions: id-token: write`. Only the official npm HTTPS registry is supported by automatic acquisition. The Action maps the token to a transient environment source for the npm provider and never persists it. Plain CLI invocation still requires an externally supplied ID token. A later reconciliation needs a fresh token.
+For OIDC, set `authentication.mode` to `trusted-publishing`. The provider exchanges a supplied ID token through the [npm API](https://api-docs.npmjs.com/); it does not acquire the ID token. Configure direct-publish permission and version lookup access. See the [GitHub Action example](../../docs/github-actions.md#npm-trusted-publishing). Each reconciliation needs a fresh token.
 
 ## Publication and recovery
 
