@@ -28,4 +28,25 @@ The installer requires Python 3.8+ and runs as your user. For offline installati
 
 ## Release maintainers
 
-Run the existing rehearsal on the candidate commit and review the native install, recovery and signing results. The CLI and Java plugins have independent release workflows. See [CLI](../.github/workflows/release.yml), [Maven](../maven-plugin/README.md#plugin-publication), and [Gradle](../.github/workflows/gradle-plugin-publish.yml).
+1. On the final `main` commit, check that **Full release candidate matrix** passed. If push CI skipped it, run full CI and wait for it to pass.
+
+   ```sh
+   gh workflow run ci.yml --ref main
+   ```
+
+2. Rehearse that same commit before tagging the CLI.
+
+   ```sh
+   gh workflow run release.yml --ref main -f confirmation=REHEARSE
+   ```
+
+   Open the rehearsal's `provenance-*` artifact for the signed bundle, trust roots and results for every staged file. The verifier also rejects changed bytes, a different commit, ref and workflow. The `candidate-maven-*` and `candidate-gradle-*` reports record the archive digest, CLI revision and plan ID. The Action installer runs on all six native platforms. GitHub retains these reports for 30 days.
+
+3. After the rehearsal passes, release the CLI first. The stable tag rechecks the tagged bytes and the pinned README Action installs the public archive. Both Java publication workflows require the public CLI archives. Follow the [Maven staging instructions](../maven-plugin/README.md#plugin-publication) and the [Gradle publication workflow](../.github/workflows/gradle-plugin-publish.yml).
+
+4. Once each plugin is visible in its registry, run its clean consumer on Linux, macOS and Windows.
+
+   ```sh
+   gh workflow run maven-central-consumer.yml --ref main -f adapter=maven -f version=1.1.0
+   gh workflow run maven-central-consumer.yml --ref main -f adapter=gradle -f version=1.1.0
+   ```

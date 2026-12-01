@@ -62,6 +62,28 @@ def check(repo, tag):
     print("GitHub release tag is not already published or drafted")
 
 
+def check_plugin_cli(repo, tag):
+    if "-rc." in tag:
+        raise ValueError("plugin installation requires a stable CLI version")
+    release = gh("release", "view", tag, "--repo", repo, "--json",
+                 "tagName,isDraft,isPrerelease,assets")
+    if (release.get("tagName") != tag or release.get("isDraft") is not False or
+            release.get("isPrerelease") is not False):
+        raise ValueError("the plugin's default CLI must be a published stable release")
+    expected = {"RELEASE-METADATA.json", "SHA256SUMS"}
+    for platform, extension in (("linux", ".tar.gz"), ("darwin", ".tar.gz"), ("windows", ".zip")):
+        for arch in ("amd64", "arm64"):
+            expected.add(f"distroplane_{tag[1:]}_{platform}_{arch}{extension}")
+    assets = release.get("assets")
+    if not isinstance(assets, list) or not all(isinstance(a, dict) for a in assets):
+        raise ValueError("invalid CLI asset inventory")
+    uploaded = {a.get("name") for a in assets if a.get("state") == "uploaded" and
+                type(a.get("size")) is int and a["size"] > 0}
+    if missing := sorted(expected - uploaded):
+        raise ValueError("published CLI is missing download assets: " + ", ".join(missing))
+    print(f"All six installation archives and integrity metadata are available for {tag}")
+
+
 def verify_upload(release, tag, directory):
     if release.get("tag_name") != tag or release.get("draft") is not True:
         raise ValueError("release identity changed or draft is already public")
@@ -105,7 +127,7 @@ def publish(repo, tag, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "publish"))
+    parser.add_argument("command", choices=("check", "plugin-cli", "publish"))
     parser.add_argument("--repo", required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--directory", type=Path)
@@ -113,10 +135,13 @@ def main():
     if not REPO.fullmatch(args.repo) or not TAG.fullmatch(args.tag):
         parser.error("invalid repository or stable/prerelease tag")
     try:
-        if args.command == "check":
+        if args.command in ("check", "plugin-cli"):
             if args.directory is not None:
-                parser.error("check does not accept --directory")
-            check(args.repo, args.tag)
+                parser.error(f"{args.command} does not accept --directory")
+            if args.command == "plugin-cli":
+                check_plugin_cli(args.repo, args.tag)
+            else:
+                check(args.repo, args.tag)
         else:
             if args.directory is None or not args.directory.is_dir():
                 parser.error("publish requires an existing --directory")

@@ -20,6 +20,35 @@ def markdown_files():
 
 
 class DocumentationTest(unittest.TestCase):
+    def test_documented_publication_reader(self):
+        guide = (ROOT / "docs/compatibility.md").read_text(encoding="utf-8")
+        snippet, = re.findall(r"(?ms)^```python\n(.*?)^```$", guide)
+        namespace = {}
+        exec(compile(snippet, "docs/compatibility.md", "exec"), namespace)
+        read = namespace["recorded_publications"]
+        cases = json.loads((ROOT / "tests/consumer/release-guidance-cases.json").read_bytes())["cases"]
+        published = next(case["state"] for case in cases if case["name"] == "published")
+        noop = next(case["state"] for case in cases if case["name"] == "zero-operation")
+        plan = {"outputSchemaVersion": "1", "planId": "plan-acceptance", "targets": 1, "operations": 1}
+        result = {"outputSchemaVersion": "1", "approved": True, "plan": plan, "run": published}
+        self.assertEqual(read(result, 0), 1)
+        self.assertEqual(read({**result, "plan": {**plan, "operations": 0,
+                              "targets": len(noop["targets"])}, "run": noop}, 0), 0)
+        self.assertEqual(read({"outputSchemaVersion": "1", "approved": False, "plan": plan}, 0), 0)
+        for invalid in ({"approved": False}, {"outputSchemaVersion": "2"},
+                        {"plan": {**plan, "outputSchemaVersion": "2"}}, {"run": {**published, "planId": "other"}},
+                        {"plan": {**plan, "operations": 2}}, {"plan": {**plan, "targets": 0}},
+                        {"run": {**published, "outputSchemaVersion": "2"}}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                read({**result, **invalid}, 0)
+        for field in ("targets", "operations"):
+            for state in ("NEW_STATE", None, []):
+                records = [*published[field], {**published[field][0], "state": state}]
+                with self.subTest(field=field, state=state), self.assertRaisesRegex(ValueError, "unknown"):
+                    read({**result, "plan": {**plan, field: 2}, "run": {**published, field: records}}, 0)
+        with self.assertRaises(ValueError):
+            read({}, 1)
+
     def test_provider_authoring_example(self):
         guide = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
         command = next(line for line in guide.splitlines() if line.startswith("printf "))

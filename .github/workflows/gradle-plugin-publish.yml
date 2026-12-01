@@ -77,6 +77,15 @@ jobs:
           set -euo pipefail
           git checkout --detach "$SOURCE_SHA"
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Require published native CLI for the Gradle default
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cli_version="$(cat VERSION)"
+          grep -Fq "options.getCliVersion().convention(\"$cli_version\");" gradle-plugin/src/main/java/io/github/aalsanie/distroplane/gradle/DistroplanePlugin.java
+          python3 scripts/github-release-gate.py plugin-cli --repo "$GITHUB_REPOSITORY" --tag "v$cli_version"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -138,6 +147,15 @@ jobs:
         with:
           gradle-version: '8.14.6'
           cache-provider: basic
+      - name: Require published native CLI for the Gradle default
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cli_version="$(cat VERSION)"
+          grep -Fq "options.getCliVersion().convention(\"$cli_version\");" gradle-plugin/src/main/java/io/github/aalsanie/distroplane/gradle/DistroplanePlugin.java
+          python3 scripts/github-release-gate.py plugin-cli --repo "$GITHUB_REPOSITORY" --tag "v$cli_version"
       - name: Validate and publish immutable version to Gradle Plugin Portal
         shell: bash
         env:

@@ -41,6 +41,22 @@ class ReleaseGateTest(unittest.TestCase):
         with mock.patch.object(gate, "find_release", return_value=None):
             gate.check(REPO, TAG)
 
+    def test_plugins_need_a_public_cli_on_every_platform(self):
+        names = [f"distroplane_1.0.0_{platform}_{arch}{extension}"
+                 for platform, extension in (("linux", ".tar.gz"), ("darwin", ".tar.gz"), ("windows", ".zip"))
+                 for arch in ("amd64", "arm64")] + ["SHA256SUMS", "RELEASE-METADATA.json"]
+        assets = [{"name": name, "size": 1, "state": "uploaded"} for name in names]
+        release = {"tagName": TAG, "isDraft": False, "isPrerelease": False, "assets": assets}
+        with mock.patch.object(gate, "gh", return_value=release):
+            gate.check_plugin_cli(REPO, TAG)
+        for change in ({"tagName": "v0.9.3"}, {"isDraft": True}, {"isPrerelease": True},
+                       {"assets": assets[:-1]}, {"assets": assets[1:]},
+                       {"assets": [dict(assets[0], state="open"), *assets[1:]]},
+                       {"assets": [dict(assets[0], size=0), *assets[1:]]}):
+            with self.subTest(change=change), mock.patch.object(gate, "gh", return_value=dict(release, **change)):
+                with self.assertRaises(ValueError):
+                    gate.check_plugin_cli(REPO, TAG)
+
     def test_draft_lookup_uses_release_listing_not_public_tag_endpoint(self):
         def respond(repo, path, **kwargs):
             self.assertEqual(repo, REPO)

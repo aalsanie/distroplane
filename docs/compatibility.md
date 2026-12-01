@@ -19,16 +19,27 @@ Schemas describe structure. Runtime checks also enforce duplicate-key rejection,
 `publish --json` returns a preview or an approved run. A consumer that counts recorded publications can check both the result and the process exit status:
 
 ```python
+states = {"PLANNED", "READY", "RUNNING", "BLOCKED", "WAITING_EXTERNAL",
+          "PUBLISHED", "REJECTED", "FAILED", "CANCELLED"}
+
 def recorded_publications(result, exit_code):
-    if result["outputSchemaVersion"] != "1" or exit_code != 0:
+    if exit_code != 0 or result["outputSchemaVersion"] != "1":
         raise ValueError("inspect the release status and diagnostics")
+    plan = result["plan"]
+    if plan["outputSchemaVersion"] != "1":
+        raise ValueError("unsupported plan output")
     if not result["approved"]:
+        if "run" in result:
+            raise ValueError("unexpected run in a preview")
         return 0  # Preview
-    plan, run = result["plan"], result["run"]
-    if (plan["planId"] != run["planId"] or
+    run = result["run"]
+    if (run["outputSchemaVersion"] != "1" or plan["planId"] != run["planId"] or
             plan["targets"] != len(run["targets"]) or
             plan["operations"] != len(run["operations"])):
         raise ValueError("inconsistent plan and run")
+    for records in (run["targets"], run["operations"]):
+        if any(not isinstance(record["state"], str) or record["state"] not in states for record in records):
+            raise ValueError("unknown distribution state")
     return sum(op["state"] == "PUBLISHED" for op in run["operations"])
 ```
 
