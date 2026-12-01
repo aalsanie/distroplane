@@ -91,7 +91,9 @@ def verify(adapter, stage, plugin_version, source, source_root, work):
             run([*command, "-p", str(plugin), "test", "--tests", "*.NativeBootstrapTest.installsStagedCandidate",
                  "--rerun-tasks", "--no-build-cache"])
             command.extend(["--offline", "--include-build", str(plugin)])
-        (project / "settings.gradle").write_text("pluginManagement { repositories { gradlePluginPortal() } }\n"
+        # Gradle's offline dependency metadata is scoped to the repository used by the included build.
+        repository = "mavenCentral()" if stage else "gradlePluginPortal()"
+        (project / "settings.gradle").write_text(f"pluginManagement {{ repositories {{ {repository} }} }}\n"
                                                 "rootProject.name = 'release-consumer'\n", encoding="utf-8")
         build = f"plugins {{ id 'io.github.aalsanie.distroplane' version '{plugin_version}' }}\n"
         if version != default_version:
