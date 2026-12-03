@@ -12,11 +12,7 @@ These examples target CLI 1.0.0 and Java plugins 1.1.0. For versions available t
 brew install aalsanie/tap/distroplane
 ```
 
-On Windows:
-
-```powershell
-winget install --id Aalsanie.Distroplane --exact
-```
+On Windows, download the [x64 or ARM64 MSI installer](https://github.com/aalsanie/distroplane/releases/latest).
 
 [Other installation options](docs/release-verification.md).
 

@@ -1,6 +1,6 @@
 # Windows installation
 
-Install using the [WinGet command](../README.md#install) or download the x64 or ARM64 [Windows MSI](https://github.com/aalsanie/distroplane/releases/latest). The MSI installs the CLI and all four providers to `%ProgramFiles%\Distroplane` with administrator approval.
+Download the x64 or ARM64 [Windows MSI](https://github.com/aalsanie/distroplane/releases/latest). The MSI installs the CLI and all four providers to `%ProgramFiles%\Distroplane` with administrator approval.
 
 ## MSI lifecycle
 

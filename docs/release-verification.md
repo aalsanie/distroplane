@@ -1,6 +1,6 @@
 # Install and verify Distroplane
 
-For Homebrew or WinGet, use the [quick install](../README.md#install). Windows also has [x64 and ARM64 MSI installers](windows-installer.md).
+For Homebrew, use the [quick install](../README.md#install). Windows has [x64 and ARM64 MSI installers](windows-installer.md).
 
 ## Linux
 
@@ -17,11 +17,20 @@ The installer requires Python 3.8+ and runs as your user. For offline installati
 ## Manual archive installation
 
 1. Download your OS/architecture archive and `SHA256SUMS` from the [same release](https://github.com/aalsanie/distroplane/releases/latest).
-2. Verify the archive against the checksum and repository attestation. On Linux, set `archive` to the downloaded filename and run:
+2. Verify the exact archive against its checksum and the intended release tag and source revision. For Linux x64, run this in Bash after downloading both files. Adjust `version` and `archive` for the intended release and platform. Continue only if the command succeeds:
 
-   ```sh
-   sha256sum --check --ignore-missing SHA256SUMS
-   gh attestation verify "$archive" --repo aalsanie/distroplane --signer-workflow aalsanie/distroplane/.github/workflows/release.yml
+   ```bash
+   (
+     set -euo pipefail
+     version=1.0.0
+     archive="distroplane_${version}_linux_amd64.tar.gz"
+     repo=aalsanie/distroplane
+     awk -v name="$archive" '$2 == name {print; n++} END {if (n != 1) exit 1}' SHA256SUMS |
+       sha256sum --check --strict
+     source=$(gh api "repos/$repo/commits/v$version" --jq .sha)
+     gh attestation verify "$archive" --repo "$repo" --source-ref "refs/tags/v$version" \
+       --source-digest "$source" --signer-workflow "$repo/.github/workflows/release.yml"
+   )
    ```
 
 3. Unpack into a user-owned directory. Keep `bin/` and `libexec/` together and run `bin/distroplane version` (Windows uses `bin/distroplane.exe`). Homebrew and WinGet publication also need Git.

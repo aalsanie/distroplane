@@ -1,9 +1,12 @@
 """Check that user-facing documentation links stay valid."""
+import hashlib
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -48,6 +51,52 @@ class DocumentationTest(unittest.TestCase):
                     read({**result, "plan": {**plan, field: 2}, "run": {**published, field: records}}, 0)
         with self.assertRaises(ValueError):
             read({}, 1)
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("sha256sum") and shutil.which("awk"),
+                         "requires Bash, GNU sha256sum and awk")
+    def test_manual_archive_verification(self):
+        guide = (ROOT / "docs/release-verification.md").read_text(encoding="utf-8")
+        snippet, = re.findall(r"(?ms)^   ```bash\n(.*?)^   ```$", guide)
+        snippet = "\n".join(line.removeprefix("   ") for line in snippet.splitlines())
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        name = f"distroplane_{version}_linux_amd64.tar.gz"
+        source = "a" * 40
+        stub = f"""gh() {{
+  if [[ "$*" == 'api repos/aalsanie/distroplane/commits/v{version} --jq .sha' ]]; then
+    printf '%s\\n' {source}
+  elif [[ "$*" == 'attestation verify {name} --repo aalsanie/distroplane --source-ref refs/tags/v{version} --source-digest {source} --signer-workflow aalsanie/distroplane/.github/workflows/release.yml' ]]; then
+    printf 'verified\\n'
+  else
+    return 97
+  fi
+}}
+"""
+        data = b"archive"
+        digest = hashlib.sha256(data).hexdigest()
+        valid = f"{digest}  {name}\n"
+        cases = [
+            ("valid", valid, data, True),
+            ("unlisted", f"{digest}  other\n", data, False),
+            ("duplicate", valid * 2, data, False),
+            ("altered", valid, b"changed", False),
+            ("malformed", f"bad  {name}\n", data, False),
+            ("missing", valid, None, False),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "other").write_bytes(data)
+            for case, sums, payload, expected in cases:
+                with self.subTest(case=case):
+                    (root / "SHA256SUMS").write_text(sums, encoding="utf-8")
+                    archive = root / name
+                    if payload is None:
+                        archive.unlink(missing_ok=True)
+                    else:
+                        archive.write_bytes(payload)
+                    result = subprocess.run(["bash", "-c", stub + snippet], cwd=root,
+                                            text=True, capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode == 0, expected, result.stderr)
+                    self.assertEqual("verified" in result.stdout, expected)
 
     def test_provider_authoring_example(self):
         guide = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
@@ -97,6 +146,7 @@ class DocumentationTest(unittest.TestCase):
         self.assertIn(f"$env:VERSION = '{version}'", windows)
         linux = (ROOT / "docs/release-verification.md").read_text(encoding="utf-8")
         self.assertIn(f"/v{version}/scripts/install-linux.py", linux)
+        self.assertIn(f"version={version}", linux)
         # Setup lives once in README; adapter guides own detailed usage.
         contents = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"<cliVersion>([^<]+)</cliVersion>", contents), [version])
@@ -130,6 +180,8 @@ class DocumentationTest(unittest.TestCase):
     def test_readme_starts_with_install_and_publish(self):
         contents = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("brew install aalsanie/tap/distroplane", contents)
+        self.assertIn("x64 or ARM64 MSI installer", contents)
+        self.assertNotIn("winget install", contents)
         self.assertIn("distroplane init", contents)
         self.assertIn("distroplane publish", contents)
         self.assertIn("distroplane resume", contents)
