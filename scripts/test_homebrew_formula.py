@@ -65,7 +65,7 @@ def build_release(root, version="1.2.3", mutate=None):
     metadata = {"schemaVersion": "2", "version": version, "commit": "0123456789ab",
                 "cgoEnabled": False, "assets": inventory}
     (root / "RELEASE-METADATA.json").write_text(json.dumps(metadata))
-    (root / "SHA256SUMS").write_text("".join(f'{a["sha256"]}  {a["name"]}\n' for a in inventory))
+    (root / "SHA256SUMS").write_bytes("".join(f'{a["sha256"]}  {a["name"]}\n' for a in inventory).encode("ascii"))
 
 
 class FormulaTests(unittest.TestCase):
@@ -84,8 +84,6 @@ class FormulaTests(unittest.TestCase):
         self.assertIn('libexec.install Dir["libexec/distroplane-provider-*"]', rendered)
         self.assertIn('bin.install "bin/distroplane"', rendered)
         self.assertEqual(rendered, formula.generate(self.directory, "1.2.3"))
-        proc = subprocess.run(["ruby", "-c"], input=rendered, text=True, capture_output=True)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_staged_formula_uses_verified_version_not_architecture_suffix(self):
         directory = self.directory / "staged é space"
@@ -105,12 +103,18 @@ class FormulaTests(unittest.TestCase):
                 restored = restored.replace(
                     uri, f"https://github.com/aalsanie/distroplane/releases/download/v0.9.3/{name}", 1)
         self.assertEqual(restored, published)
-        proc = subprocess.run(["ruby", "-c"], input=staged, text=True, capture_output=True)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
         archive = directory / "distroplane_0.9.3_darwin_arm64.tar.gz"
         archive.write_bytes(archive.read_bytes() + b"corruption")
         with self.assertRaises(ValueError):
             smoke.staged_formula(directory, "0.9.3")
+
+    @unittest.skipUnless(shutil.which("ruby"), "Ruby is required to check formula syntax")
+    def test_generated_formulas_have_valid_ruby_syntax(self):
+        for rendered in (formula.generate(self.directory, "1.2.3"),
+                         smoke.staged_formula(self.directory, "1.2.3")):
+            with self.subTest(formula=rendered):
+                proc = subprocess.run(["ruby", "-c"], input=rendered, text=True, capture_output=True)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_non_overwriting_command(self):
         output = self.directory / "Formula.rb"
@@ -224,6 +228,7 @@ class FormulaTests(unittest.TestCase):
         self.assertIn("paths:", recovery)
         self.assertNotIn('          ./scripts/update-homebrew-tap.sh', release)
 
+    @unittest.skipIf(os.name == "nt", "tap workflow requires POSIX shell execution")
     def test_update_workflow_idempotence_and_fail_closed_api(self):
         gh = self.directory / "mock-bin"
         gh.mkdir()

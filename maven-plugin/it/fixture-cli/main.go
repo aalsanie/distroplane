@@ -49,7 +49,7 @@ func main() {
 		return
 	}
 	if command == "version" {
-		emit(map[string]any{"outputSchemaVersion": schema, "version": "0.9.3"})
+		emit(map[string]any{"outputSchemaVersion": schema, "version": "1.0.0"})
 		return
 	}
 	for _, arg := range os.Args[2:] {

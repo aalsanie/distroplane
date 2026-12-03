@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>test.integration</groupId><artifactId>release-handoff</artifactId><version>1.0.0</version><packaging>pom</packaging>
   <build><plugins><plugin>
-    <groupId>io.github.aalsanie</groupId><artifactId>distroplane-maven-plugin</artifactId><version>1.0.1-SNAPSHOT</version>
+    <groupId>io.github.aalsanie</groupId><artifactId>distroplane-maven-plugin</artifactId><version>1.1.0-SNAPSHOT</version>
     <configuration><config>distroplane.json</config><timeoutSeconds>${distroplane.timeoutSeconds}</timeoutSeconds></configuration>
   </plugin></plugins></build>
   <properties><distroplane.timeoutSeconds>60</distroplane.timeoutSeconds></properties>

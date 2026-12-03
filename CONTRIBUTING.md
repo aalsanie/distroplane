@@ -18,10 +18,13 @@ CI also runs formatting, fuzz smoke tests, native Linux/macOS/Windows tests and 
 
 ### Java adapters
 
-Build the shared native test fixture and set `DISTROPLANE_FIXTURE_BINARY` to its absolute path (`.exe` on Windows):
+Build the shared native fixture from the repository root. Use a `.exe` suffix on Windows.
 
 ```sh
-go build -o /absolute/path/to/fixture ./maven-plugin/it/fixture-cli/main.go
+mkdir -p dist
+export DISTROPLANE_FIXTURE_BINARY="$PWD/dist/adapter-fixture"
+export DISTROPLANE_UNAPPROVED_CANARY=unapproved-fixture-value
+go build -o "$DISTROPLANE_FIXTURE_BINARY" ./maven-plugin/it/fixture-cli/main.go
 mvn -f maven-plugin/pom.xml verify
 gradle -p gradle-plugin check
 ```

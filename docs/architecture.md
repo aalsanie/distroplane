@@ -1,54 +1,46 @@
 # Architecture
 
-Distroplane provides a single workflow for distributing prebuilt release artifacts to npm, SDKMAN, Homebrew taps, and WinGet. The CLI plans and coordinates the release, while each provider handles the publishing process for its destination. When a release is interrupted or a publishing outcome is uncertain, Distroplane checks the recorded state and reconciles with the destination before taking further action.
+Distroplane turns prebuilt artifacts and a JSON configuration into an immutable plan. Separate provider processes publish to each destination. The saved plan and journal let the CLI recover an interrupted release.
 
 ```mermaid
 flowchart LR
-  A[Artifacts and JSON configuration] --> B[Planner]
+  A[Artifacts and configuration] --> B[Planner]
   B --> C[Immutable plan]
   C --> D[Executor]
   D --> E[Provider processes]
   E --> F[Destinations]
-  D --> G[Durable journal]
+  D --> G[Append-only journal]
   C --> H[Reducer]
   G --> H
   H --> I[Status and evidence]
   H -->|unfinished work| D
 ```
 
-## Plan boundary
+## Plan and execute
 
-Planning validates the config and artifacts, invokes provider `describe`/`plan`, checks capabilities and operation dependencies, and records artifact SHA-256 digests, sizes, provider identities, and executable digests. The plan ID hashes semantic intent; core artifact source paths are excluded from that identity, but provider configuration and payload paths are not.
+The planner verifies artifact sizes and SHA-256 digests, provider identities and executables, required capabilities, and dependencies. The plan ID hashes semantic intent. Local artifact source paths are excluded from that hash, while paths inside provider configuration and action payloads contribute to it. Saved plans retain absolute paths for execution.
 
-Saved plans retain absolute artifact paths. They are **not portable bundles**. Execution verifies artifact contents and provider binaries against the plan. Provider versions or local binaries cannot be silently replaced for an existing plan.
-
-## Execution and recovery
-
-The executor schedules ready DAG operations with bounded concurrency, attempts, timeouts, and leases. Side-effecting requests have stable plan-derived idempotency keys. Before releasing a request to a provider process, the host durably journals its dispatch boundary. A dispatched operation whose outcome is unknown must be reconciled before another publication attempt.
-
-The append-only journal uses checksummed frames, sequence validation, file synchronization, and an OS writer lock. Journal schema v2 binds `RUN_STARTED` to the plan ID; replay against another plan fails even if operation IDs match. An incomplete final frame is recoverable, but corruption of a complete frame is not. The reducer derives state solely from the saved plan and journal.
-
-`reconcile` observes outstanding side effects and never starts a new publication. An unmet credential prerequisite is `BLOCKED` before dispatch and can resume with the same plan/journal after credentials are supplied. New ambiguous-publication retry authorizations are disabled; historical records remain readable. See [recovery guidance](cli.md#ambiguous-publication-recovery).
+The executor schedules ready operations with leases, bounded attempts and timeouts. Each side effect has a stable idempotency key. Before releasing the request to a provider, the host persists its dispatch in a checksummed, writer-locked journal. Recovery replays that journal against the original plan and reconciles uncertain outcomes. An incomplete final frame can be repaired. A complete corrupt frame stops execution. [Original-run recovery](cli.md#check-and-resume).
 
 ## Provider boundary
 
-The generic configuration and credential packages own envelope validation, opaque options, reference/source selection and collision checks. The official frontend translates typed configuration-v2 options, config-relative paths and eligible installed-provider credential defaults. The kernel never imports that frontend; configuration v1 remains the generic provider entry point.
+The official configuration frontend translates schema-2 options to opaque target configuration. Schema 1 accepts custom providers directly. The kernel validates the envelope, credential references and collisions. Each subprocess gets one size- and time-bounded JSON exchange and only its approved environment.
 
-Each invocation exchanges one JSON request and response over stdin/stdout. The host enforces protocol size/deadline limits, provider identity and capability checks, executable digest binding, and an allowlisted environment with explicitly mapped credentials. Subprocesses are **not** security sandboxes.
-
-| Protocol operation | Responsibility |
+| Request | Provider responsibility |
 | --- | --- |
-| `describe` | Advertise provider identity, versions, and capabilities |
-| `plan` | Validate destination configuration and return immutable operations |
-| `apply` | Attempt a planned operation |
-| `reconcile` | Observe external state without publishing |
+| `describe` | Report identity, protocol versions, and capabilities |
+| `plan` | Validate the destination and return proposed operations without publication |
+| `apply` | Execute a planned operation using its idempotency key |
+| `reconcile` | Observe an existing submission |
 
-Protocol v1 is documented by its [schema](../protocol/schema/v1/protocol.schema.json), [examples](../protocol/examples/v1/messages.json), and [compatibility status](../protocol/schema/v1/compatibility.json). Unknown fields are tolerated where the protocol permits; unsupported versions, operations, and capabilities are rejected.
+Evidence exports recorded operation states, artifact and provider identities, external references, and the journal digest. Each provider documents what its destination observations prove. [Wire examples](../protocol/examples/v1/messages.json) · [Compatibility](compatibility.md) · [Provider configuration](configuration.md).
 
-See the [compatibility contract](compatibility.md) for version inventory, reader behavior, and recovery policy.
+## Write a provider
 
-A [standalone Python protocol fixture and conformance suite](../protocol/conformance/test_conformance.py) exercise this wire contract and the CLI's subprocess boundary independently of the Go protocol implementation.
+Start with the [standalone Python provider](../protocol/conformance/external_provider.py). From the repository root, send it a real protocol request:
 
-## Evidence and guarantees
+```sh
+printf '%s\n' '{"protocolVersion":"1","requestId":"hello","operation":"describe","payload":{}}' | python3 protocol/conformance/external_provider.py
+```
 
-Evidence exports the journal-derived run and operation states, artifact/provider identities, external references, and journal digest. It is not an independent destination query, signature, or attestation. Provider results vary in what they prove; consult the [provider guides](configuration.md). There is no daemon, distributed execution service, universal rollback, or exactly-once publication guarantee.
+The response echoes `hello` and lists the provider's identity and capabilities. Implement the four operations above in an executable. Return one JSON response on stdout, write diagnostics on stderr, and keep credential values out of both. In a schema-1 target, set `provider.name` to the advertised name and `provider.executable` to the executable path. [Example requests and responses](../protocol/examples/v1/messages.json) · [Conformance cases](../protocol/conformance/test_conformance.py).

@@ -6,6 +6,7 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
@@ -28,10 +29,34 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class NativeBootstrapTest {
     @TempDir Path temp;
-    private static final String VERSION = "0.9.3";
+    private static final String VERSION = "1.0.0";
 
     private static String sha(byte[] bytes) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DISTROPLANE_CANDIDATE_DIR", matches = ".+")
+    void installsStagedCandidate() throws Exception {
+        Path stage = Path.of(System.getenv("DISTROPLANE_CANDIDATE_DIR"));
+        Path cache = Path.of(System.getenv("DISTROPLANE_CANDIDATE_CACHE"));
+        String version = System.getenv("DISTROPLANE_CANDIDATE_VERSION");
+        var platform = CliBootstrap.Platform.current(System.getProperty("os.name"), System.getProperty("os.arch"));
+        String archive = platform.archive(version);
+        var requested = new ArrayList<String>();
+        String origin = "https://github.com/aalsanie/distroplane/releases/download/v" + version + "/";
+        var bootstrap = new CliBootstrap((uri, maximum) -> {
+            for (String name : List.of("SHA256SUMS", archive)) {
+                if (uri.toString().equals(origin + name) && Files.size(stage.resolve(name)) <= maximum) {
+                    requested.add(name);
+                    return Files.readAllBytes(stage.resolve(name));
+                }
+            }
+            throw new IOException("Unexpected candidate download: " + uri);
+        });
+        Path cli = bootstrap.resolve(cache, version, platform, false, null);
+        assertEquals(List.of("SHA256SUMS", archive), requested);
+        assertTrue(Files.isRegularFile(cli));
     }
 
     private byte[] archive(CliBootstrap.Platform platform, byte[] executable) throws Exception {

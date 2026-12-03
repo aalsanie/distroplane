@@ -46,7 +46,7 @@ final class DistroplaneFunctionalTest {
     private void configure(String content) throws IOException {
         Files.writeString(project.resolve("build.gradle"),
             "plugins { id 'io.github.aalsanie.distroplane' }\n" +
-            "distroplane { cliVersion = '0.9.3'; archiveSha256 = '" + pin + "'; " + content + " }\n");
+            "distroplane { cliVersion = '1.0.0'; archiveSha256 = '" + pin + "'; " + content + " }\n");
     }
 
     private BuildResult run(boolean success, String... tasks) {
@@ -60,7 +60,7 @@ final class DistroplaneFunctionalTest {
 
     private void cacheFixture() throws Exception {
         var p = CliBootstrap.Platform.current(System.getProperty("os.name"), System.getProperty("os.arch"));
-        Path root = gradleHome.resolve("distroplane/cli/0.9.3/" + p.os() + "-" + p.arch() + "/sha256-" + pin);
+        Path root = gradleHome.resolve("distroplane/cli/1.0.0/" + p.os() + "-" + p.arch() + "/sha256-" + pin);
         Files.createDirectories(root.resolve("bin"));
         Files.createDirectories(root.resolve("libexec"));
         List<Map<String, Object>> records = new ArrayList<>();
@@ -74,7 +74,7 @@ final class DistroplaneFunctionalTest {
         }
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("schemaVersion", "1");
-        metadata.put("version", "0.9.3");
+        metadata.put("version", "1.0.0");
         metadata.put("os", p.os());
         metadata.put("arch", p.arch());
         metadata.put("cgoEnabled", false);
@@ -96,9 +96,9 @@ final class DistroplaneFunctionalTest {
     }
 
     @Test void executesDocumentedGradleExample() throws Exception {
-        Path guide = Path.of("README.md");
-        if (!Files.isRegularFile(guide) || !Files.readString(guide).contains("# Distroplane Gradle plugin")) {
-            guide = Path.of("gradle-plugin", "README.md");
+        Path guide = Path.of("..", "README.md");
+        if (!Files.isRegularFile(guide) || !Files.readString(guide).contains("## Gradle plugin")) {
+            guide = Path.of("README.md");
         }
         String documentation = Files.readString(guide).replace("\r\n", "\n");
         String fence = "```groovy\n";
@@ -107,9 +107,9 @@ final class DistroplaneFunctionalTest {
         int end = documentation.indexOf("```", start + fence.length());
         assertTrue(end > start);
         String example = documentation.substring(start + fence.length(), end);
-        assertTrue(example.contains("id 'io.github.aalsanie.distroplane' version '1.0.0'"));
+        assertTrue(example.contains("id 'io.github.aalsanie.distroplane' version '1.1.0'"));
         // TestKit supplies the source plugin rather than resolving the released plugin.
-        example = example.replace(" version '1.0.0'", "");
+        example = example.replace(" version '1.1.0'", "");
         cacheFixture();
         Files.writeString(project.resolve("build.gradle"), example);
         Files.writeString(project.resolve("distroplane.json"), config());
@@ -239,7 +239,7 @@ final class DistroplaneFunctionalTest {
         assertEquals(state.path("planId"), resumed.path("planId"));
         assertEquals(1, resumed.path("attempts").asInt());
         var p = CliBootstrap.Platform.current(System.getProperty("os.name"), System.getProperty("os.arch"));
-        Path cli = gradleHome.resolve("distroplane/cli/0.9.3/" + p.os() + "-" + p.arch() + "/sha256-" + pin).resolve(p.cli());
+        Path cli = gradleHome.resolve("distroplane/cli/1.0.0/" + p.os() + "-" + p.arch() + "/sha256-" + pin).resolve(p.cli());
         Files.writeString(cli, "CORRUPTED", java.nio.file.StandardOpenOption.APPEND);
         List<String> before = invocations();
         byte[] recorded = Files.readAllBytes(project.resolve(".distroplane/fixture-run.json"));
@@ -327,7 +327,7 @@ final class DistroplaneFunctionalTest {
         Files.writeString(project.resolve("build.gradle.kts"), """
             plugins { id("io.github.aalsanie.distroplane") }
             distroplane {
-                cliVersion.set("0.9.3")
+                cliVersion.set("1.0.0")
                 config.set("distroplane.json")
                 doctorRemote.set(true)
             }

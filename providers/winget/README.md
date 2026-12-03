@@ -52,7 +52,14 @@ For a ZIP artifact, set `installer.type: "zip"`, an absolute `archivePath` to **
 }
 ```
 
-At planning time, the provider verifies ZIP size/SHA-256 and exact-case nested file paths. It rejects traversal, drive/absolute paths, reserved Windows names, symlinks, special or encrypted entries, and case-insensitive name collisions. `portable` supports one or more `.exe` files and optional unique command aliases; nested `exe` and `msi` require one file of the corresponding type and do not accept aliases. The local `archivePath` is **not** emitted into the manifest or operation payload. Host the identical ZIP at `installer.url` yourself.
+Planning verifies ZIP size, SHA-256 and exact-case nested paths. Unsafe paths, symlinks, special/encrypted entries and case-insensitive collisions are rejected.
+
+| Nested type | Files | Command aliases |
+| --- | --- | --- |
+| `portable` | One or more `.exe` files | Optional, unique |
+| `exe` / `msi` | Exactly one file of that type | Unsupported |
+
+Host identical ZIP bytes at `installer.url`. The local `archivePath` is omitted from the manifest and operation payload.
 
 WinGet's [installer manifest schema](https://github.com/microsoft/winget-pkgs/blob/master/doc/manifest/schema/1.12.0/installer.md) defines the emitted nested-installer fields. The Windows integration test executes a nested ZIP fixture and, when `winget` is available, runs `winget validate`; external review and index publication are separate.
 

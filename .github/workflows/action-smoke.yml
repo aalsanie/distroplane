@@ -41,11 +41,11 @@ jobs:
       - name: Execute pinned README Action
         if: runner.os == 'Linux'
         id: documented-publish
-        uses: aalsanie/distroplane@73e97ccbeb0c05ed1a82d836f2d3bba3ff7bc0f4 # v0.9.3
+        uses: aalsanie/distroplane@58132454dc7b276d7f3d25989686f0db41869836 # reviewed Action source
         env:
           NPM_TOKEN: documentation-fixture-only
         with:
-          version: 0.9.3
+          version: 1.0.0
           command: publish
           approve: 'true'
           credential-mappings: npm-publish=NPM_TOKEN

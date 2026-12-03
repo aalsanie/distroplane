@@ -46,6 +46,16 @@ class GradlePublishWorkflowTest(unittest.TestCase):
         self.assertIn("secrets.GRADLE_PUBLISH_SECRET", publish)
         self.assertIn("cancel-in-progress: false", self.workflow)
 
+    def test_both_adapters_require_the_stable_native_archives(self):
+        gate = 'scripts/github-release-gate.py plugin-cli --repo "$GITHUB_REPOSITORY" --tag "v$cli_version"'
+        preflight, publish = self.workflow.split("  publish:\n", 1)
+        self.assertLess(preflight.index('git checkout --detach "$SOURCE_SHA"'), preflight.index(gate))
+        self.assertLess(publish.index(gate), publish.index("secrets.GRADLE_PUBLISH_KEY"))
+        for job in (preflight, publish):
+            self.assertIn("getCliVersion().convention", job)
+        maven = (WORKFLOW.parent / "maven-central-stage.yml").read_text(encoding="utf-8")
+        self.assertLess(maven.index("--print-cli-version"), maven.index(gate))
+
     def test_validation_is_before_publication_and_coverage_remains_strict(self):
         preflight, publication = self.workflow.split("  publish:\n", 1)
         self.assertIn("gradle -p gradle-plugin clean check --no-daemon", preflight)
@@ -63,7 +73,7 @@ class GradlePublishWorkflowTest(unittest.TestCase):
     def test_publication_identity_and_compatibility(self):
         self.assertIn('id("com.gradle.plugin-publish") version "2.2.1"', self.build)
         self.assertIn('providers.environmentVariable("DISTROPLANE_GRADLE_PLUGIN_VERSION")', self.build)
-        self.assertIn('"1.0.0-SNAPSHOT"', self.build)
+        self.assertIn('"1.1.0-SNAPSHOT"', self.build)
         self.assertIn('id = "io.github.aalsanie.distroplane"', self.build)
         self.assertIn('configurationCache = false', self.build)
         self.assertIn('isolatedProjects = false', self.build)

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/aalsanie/distroplane/internal/canonicaljson"
 	"github.com/aalsanie/distroplane/internal/config"
@@ -623,25 +626,49 @@ func writeUpdatedConfig(ctx context.Context, path string, original, data []byte)
 		return "", err
 	}
 	if err := os.Link(saved.Name(), backup); err != nil {
-		return "", fmt.Errorf("cannot install non-overwriting update backup; preserve any existing backup at %q: %w", backup, err)
+		if errors.Is(err, os.ErrExist) {
+			return "", fmt.Errorf("backup %q already exists: wait for any active update, inspect the configuration, and move the backup aside before retrying: %w", backup, err)
+		}
+		return "", fmt.Errorf("create update backup %q: %w", backup, err)
 	}
 	if err := syncUpdateDirectory(dir); err != nil {
 		return backup, fmt.Errorf("cannot sync backup directory; configuration unchanged: %w", err)
 	}
-	current, err = readUpdateConfig(path)
-	if err != nil || !bytes.Equal(current, original) {
-		return backup, fmt.Errorf("configuration changed during update; original backup retained")
-	}
-	if err := ctx.Err(); err != nil {
-		return backup, err
-	}
-	if err := os.Rename(stage.Name(), path); err != nil {
-		return backup, fmt.Errorf("replace configuration; original backup retained: %w", err)
+	if err := replaceReviewedConfig(ctx, stage.Name(), path, original); err != nil {
+		return backup, fmt.Errorf("replace configuration: %w (original backup at %q)", err, backup)
 	}
 	if err := syncUpdateDirectory(dir); err != nil {
 		return backup, fmt.Errorf("configuration replaced but directory sync failed; backup retained: %w", err)
 	}
 	return backup, nil
+}
+
+func replaceReviewedConfig(ctx context.Context, staged, path string, original []byte) error {
+	// Windows readers may temporarily deny deletion of an otherwise writable
+	// file. Recheck the reviewed bytes before each atomic replacement attempt.
+	deadline := time.Now().Add(3 * time.Second)
+	for delay := 10 * time.Millisecond; ; delay = min(2*delay, 250*time.Millisecond) {
+		current, err := readUpdateConfig(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(current, original) {
+			return fmt.Errorf("configuration changed during update; review it again")
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err = os.Rename(staged, path)
+		if runtime.GOOS != "windows" || time.Until(deadline) <= 0 ||
+			!(errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.Errno(32))) { // ERROR_SHARING_VIOLATION
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(min(delay, time.Until(deadline))):
+		}
+	}
 }
 
 func syncUpdateDirectory(dir string) error {

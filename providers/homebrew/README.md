@@ -47,9 +47,17 @@ A Gradle-style application ZIP contains a launcher in `bin/` and runtime JARs in
 }
 ```
 
-Supported `javaVersion` values are `8`, `11`, `17`, `21`, and `25`. The formula declares the corresponding `openjdk@VERSION` dependency. Installation validates a `bin/<binary>` launcher and `lib/*.jar`, at the archive root or within one top-level directory; missing or ambiguous layouts fail installation. It installs the **complete distribution** into `libexec` and creates a Java-aware launcher wrapper, preserving the relative runtime classpath. `JAVA_HOME` can override the default Java installation.
+Supported Java versions: `8`, `11`, `17`, `21`, `25`. The formula depends on `openjdk@VERSION`; `JAVA_HOME` can override it.
 
-This is opt-in; ordinary single-binary formulas remain unchanged. A macOS integration test installs and executes a generated JVM distribution formula with separate runtime JARs. It does not stand in for Homebrew Core review or broad policy compliance.
+The archive must contain this layout, optionally under one top-level directory:
+
+```text
+bin/demo
+lib/application.jar
+lib/dependency.jar
+```
+
+Installation retains the complete distribution in `libexec` and creates a Java-aware launcher. Missing or ambiguous layouts fail. The macOS integration test installs and executes this layout; external Homebrew policy review remains separate.
 
 ## Publication and recovery
 

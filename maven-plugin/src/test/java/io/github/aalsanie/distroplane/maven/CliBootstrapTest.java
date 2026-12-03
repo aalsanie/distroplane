@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class CliBootstrapTest {
     @TempDir Path temp;
     private static final CliBootstrap.Platform WINDOWS = new CliBootstrap.Platform("windows", "amd64");
-    private static final String VERSION = "0.9.3";
+    private static final String VERSION = "1.0.0";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static String hash(byte[] bytes) {

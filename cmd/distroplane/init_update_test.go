@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -436,8 +437,9 @@ func TestInitUpdateAtomicBackupAndConcurrentChange(t *testing.T) {
 	sum := sha256.Sum256(original)
 	backup := path + ".bak." + hex.EncodeToString(sum[:])
 	updateTestWrite(t, backup, []byte("existing backup"))
-	if _, err := writeUpdatedConfig(context.Background(), path, original, data); err == nil {
-		t.Fatal("overwrote existing backup")
+	if _, err := writeUpdatedConfig(context.Background(), path, original, data); !errors.Is(err, os.ErrExist) ||
+		!strings.Contains(err.Error(), filepath.Base(backup)) || !strings.Contains(err.Error(), "move the backup aside") {
+		t.Fatalf("backup collision lost the recovery instruction: %v", err)
 	}
 	if string(updateTestRead(t, backup)) != "existing backup" || !bytes.Equal(updateTestRead(t, path), original) {
 		t.Fatal("backup conflict mutated files")

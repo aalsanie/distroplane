@@ -150,28 +150,16 @@ func TestDoctorVerifiesActualRetainedProviderBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replace := func(path string, data []byte) {
-		t.Helper()
-		if err := os.Chmod(path, 0700); err != nil && !errors.Is(err, os.ErrNotExist) {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, data, 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(path, 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
 	assertDoctorReadOnly(t, root, cfg, exitOK, "PROVIDER_DIGEST_MATCH", doctorPass)
-	replace(cache, payload)
+	replaceProviderFixture(t, cache, payload)
 	for _, args := range [][]string{nil, {"--plan", published.Plan.Path}} {
 		report := assertDoctorReadOnly(t, root, cfg, exitInvalid, "PROVIDER_DIGEST_CHANGED", doctorFail, args...)
 		requireNoDoctorExecution(t, root, report)
 	}
-	replace(installed, payload)
+	replaceProviderFixture(t, installed, payload)
 	report := assertDoctorReadOnly(t, root, cfg, exitInvalid, "PROVIDER_DIGEST_CHANGED", doctorFail)
 	requireNoDoctorExecution(t, root, report)
-	replace(cache, original)
+	replaceProviderFixture(t, cache, original)
 	report = assertDoctorReadOnly(t, root, cfg, exitOK, "PROVIDER_DIGEST_MATCH", doctorPass)
 	if !hasDoctorCode(report, "PROVIDER_VERSION", doctorPass) {
 		t.Fatalf("retained provider not described: %+v", report)
@@ -209,7 +197,7 @@ func TestDoctorVerifiesActualRetainedProviderBytes(t *testing.T) {
 	if err := os.Remove(cache); err != nil {
 		t.Fatal(err)
 	}
-	replace(cache, original)
+	replaceProviderFixture(t, cache, original)
 	receipt := filepath.Join(filepath.Dir(cache), "binding.json")
 	receiptBytes, err := os.ReadFile(receipt)
 	if err != nil {

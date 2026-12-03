@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "io.github.aalsanie"
-version = providers.environmentVariable("DISTROPLANE_GRADLE_PLUGIN_VERSION").orElse("1.0.0-SNAPSHOT").get()
+version = providers.environmentVariable("DISTROPLANE_GRADLE_PLUGIN_VERSION").orElse("1.1.0-SNAPSHOT").get()
 
 repositories {
     mavenCentral()

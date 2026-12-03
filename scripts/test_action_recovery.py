@@ -89,6 +89,16 @@ class HandoffTests(unittest.TestCase):
     def write_plan(self):
         self.plan_path.write_text(json.dumps(self.plan))
 
+    def remove_state(self):
+        # chmod(0500) creates a read-only file on Windows. Make only this
+        # test's temporary state removable before simulating a fresh runner.
+        self.assertTrue(self.state.resolve().is_relative_to(self.root.resolve()))
+        if os.name == "nt":
+            for path in self.state.rglob("*"):
+                if path.is_file():
+                    path.chmod(0o600)
+        shutil.rmtree(self.state)
+
     @staticmethod
     def journal(plan, run):
         raw = json.dumps({"schemaVersion": 2, "sequence": 1, "type": "RUN_STARTED",
@@ -126,7 +136,10 @@ class HandoffTests(unittest.TestCase):
         for name in (".distroplane", "app.bin", "bin", "distroplane.json"):
             value = self.project / name
             if value.is_dir():
-                shutil.rmtree(value)
+                if value == self.state:
+                    self.remove_state()
+                else:
+                    shutil.rmtree(value)
             else:
                 value.unlink()
         self.restore()
@@ -228,7 +241,7 @@ class HandoffTests(unittest.TestCase):
         self.create(journal="", run_id="")
         with self.assertRaisesRegex(recovery.RecoveryError, "expected configuration, plan and run"):
             self.restore()
-        shutil.rmtree(self.state)
+        self.remove_state()
         executable.unlink()
         self.restore(run_id="")
         self.assertEqual(executable.read_bytes(), self.provider_data)
@@ -286,6 +299,7 @@ class HandoffTests(unittest.TestCase):
         for path in (self.artifact, self.provider, self.receipt):
             with self.subTest(path=path):
                 original, mode = path.read_bytes(), stat.S_IMODE(path.stat().st_mode)
+                path.chmod(0o600)
                 path.unlink()
                 with self.assertRaisesRegex(recovery.RecoveryError, "required recovery input is absent"):
                     self.create()
@@ -368,7 +382,7 @@ class HandoffTests(unittest.TestCase):
         with zipfile.ZipFile(self.bundle) as archive:
             for path in (prior_plan, prior_journal, self.state / "catalog/runs" / key):
                 self.assertIn("files/" + path.relative_to(self.workspace).as_posix(), archive.namelist())
-        shutil.rmtree(self.state)
+        self.remove_state()
         self.restore()
         self.assertTrue(prior_journal.is_file())
 

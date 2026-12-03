@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class CliBootstrapSecurityTest {
     @TempDir Path temp;
     static final ObjectMapper JSON = new ObjectMapper();
-    static final String VERSION = "0.9.3";
+    static final String VERSION = "1.0.0";
     static final CliBootstrap.Platform WINDOWS = new CliBootstrap.Platform("windows", "amd64");
     static final CliBootstrap.Platform LINUX = new CliBootstrap.Platform("linux", "amd64");
 

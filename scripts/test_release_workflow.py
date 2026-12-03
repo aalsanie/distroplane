@@ -1,5 +1,10 @@
 """Prevent manual release rehearsals from gaining publication privileges."""
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -18,6 +23,41 @@ class ReleaseWorkflowTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.content = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_maven_stage_requires_its_annotated_tag_on_main(self):
+        workflow = (WORKFLOW.parent / "maven-central-stage.yml").read_text(encoding="utf-8")
+        step = workflow.split("      - name: Verify annotated plugin tag and main lineage\n", 1)[1]
+        commands = textwrap.dedent(step.split("        run: |\n", 1)[1].split("      - ", 1)[0])
+        bash = shutil.which("bash")
+        if os.name == "nt":
+            git = Path(shutil.which("git")).resolve()
+            bash = git.parent.parent / "bin/bash.exe"
+            if not bash.is_file():
+                self.skipTest("Git Bash required for this workflow step")
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                                "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false", *args],
+                               cwd=directory, check=True, capture_output=True)
+
+            def accepted(version):
+                result = subprocess.run([bash, "-c", commands], cwd=directory, capture_output=True,
+                                        env={**os.environ, "VERSION": version}, timeout=30)
+                return result.returncode == 0
+
+            git("init", "-b", "main")
+            git("commit", "--allow-empty", "-m", "candidate")
+            git("remote", "add", "origin", Path(directory).as_uri())
+            for tag in ("v1.0.0", "gradle-plugin/v1.1.0", "maven-plugin/v1.1.0"):
+                git("tag", "-a", tag, "-m", tag)
+            self.assertTrue(accepted("1.1.0"))
+            git("tag", "maven-plugin/v1.1.1")
+            self.assertFalse(accepted("1.1.1"))
+            git("switch", "-c", "unmerged")
+            git("commit", "--allow-empty", "-m", "unmerged")
+            self.assertFalse(accepted("1.1.0"))  # Checked-out commit differs.
+            git("tag", "-a", "maven-plugin/v1.1.2", "-m", "unmerged")
+            self.assertFalse(accepted("1.1.2"))
 
     def test_rehearsal_requires_main_and_confirmation(self):
         self.assertIn("workflow_dispatch:", self.content)
@@ -42,17 +82,34 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertNotIn("id-token: write", before_jobs)
 
     def test_exact_source_and_native_checks(self):
-        self.assertEqual(self.content.count("ref: ${{ github.sha }}"), 6)
+        for name in ("stage", "native-install", "provenance", "adapter-candidate", "publish", "public-smoke"):
+            self.assertIn("ref: ${{ github.sha }}", job(name, self.content), name)
         self.assertNotIn("ref: ${{ github.ref }}", self.content)
         self.assertIn('main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main"', job("stage", self.content))
-        self.assertIn("require_success \"ci.yml\" \"CI\"", job("stage", self.content))
+        self.assertIn('scripts/check-release-ci.py --repo "$GITHUB_REPOSITORY" --sha "$SHA"', job("stage", self.content))
+        self.assertIn("flags+=(--stable-tag)", job("stage", self.content))
         ci = (WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("uses: ./.github/workflows/action-smoke.yml", ci)
         self.assertIn("uses: ./.github/workflows/gradle-plugin.yml", ci)
         self.assertIn("windows-msi-arm64, action-smoke, maven-plugin, gradle-plugin, codeql]", ci)
         self.assertIn("$version = (Get-Content VERSION -Raw).Trim()", job("native-install", self.content))
-        self.assertIn("needs: [stage, native-install]", job("rehearsal-report", self.content))
-        self.assertIn("needs: [stage, native-install]", job("publish", self.content))
+        for name in ("rehearsal-report", "publish"):
+            self.assertIn("needs: [stage, native-install, provenance, adapter-candidate]", job(name, self.content))
+        marker = job("full-candidate", ci)
+        self.assertIn("needs: [preflight, required]", marker)
+        for output in ("expensive", "maven", "gradle"):
+            self.assertIn(f"needs.preflight.outputs.{output} == 'true'", marker)
+
+    def test_provenance_precedes_publication(self):
+        signing = job("provenance", self.content)
+        self.assertIn("contents: read", signing)
+        self.assertNotIn("contents: write", signing)
+        self.assertLess(signing.index("verify-release-stage.py"), signing.index("actions/attest@"))
+        self.assertLess(signing.index("verify-release-provenance.py"), signing.index("actions/upload-artifact@"))
+        self.assertIn("bundle-path", signing)
+        publication = job("publish", self.content)
+        self.assertNotIn("id-token: write", publication)
+        self.assertLess(publication.index("gh attestation verify"), publication.index("gh release create"))
 
     def test_release_notes_come_from_changelog(self):
         stage = job("stage", self.content)
@@ -83,6 +140,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("gh attestation verify", consumer)
         self.assertIn("scripts/smoke-release-native.py", consumer)
         self.assertIn("Missing or ambiguous published checksum", consumer)
+        action_ref, = re.findall(r"uses: (aalsanie/distroplane@[0-9a-f]{40})", consumer)
+        self.assertIn(action_ref, (WORKFLOW.parents[2] / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("command: plan", consumer)
+        self.assertNotIn("binary:", consumer)
         tap = job("homebrew-tap-update", self.content)
         self.assertIn("needs: [publish, public-smoke]", tap)
 

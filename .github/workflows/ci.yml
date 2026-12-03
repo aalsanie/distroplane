@@ -163,6 +163,7 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_verify_release_stage.py' -v
           python3 -m unittest discover -s scripts -p 'test_release_workflow.py' -v
+          python3 -m unittest discover -s scripts -p 'test_release_qualification.py' -v
           python3 -m unittest discover -s scripts -p 'test_gradle_publish_workflow.py' -v
           python3 -m unittest discover -s scripts -p 'test_github_release_gate.py' -v
       - name: Verify native archive execution and rejection paths
@@ -869,3 +870,11 @@ jobs:
               sys.exit(f"gradle-plugin: expected {gradle_expected}, got {results['gradle-plugin']}")
           print("All applicable checks passed")
           PY
+
+  full-candidate:
+    name: Full release candidate matrix
+    needs: [preflight, required]
+    if: ${{ needs.required.result == 'success' && needs.preflight.outputs.expensive == 'true' && needs.preflight.outputs.maven == 'true' && needs.preflight.outputs.gradle == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All mandatory jobs passed for $GITHUB_SHA"

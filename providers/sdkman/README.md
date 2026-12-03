@@ -21,13 +21,29 @@ Run `distroplane init --destination sdkman`; enter your existing candidate, vers
 }
 ```
 
-Host the **same artifact bytes** at `url` before applying. The provider includes the artifact's SHA-256 in `POST /versions`, along with candidate, version, platform, URL, and optional `stateDistribution` (`distribution`). Optional supported checksums are MD5 and SHA-512. Use `UNIVERSAL` for non-Java candidates; SDKMAN does not support publishing directly to the `java` candidate through this API. Platform input names are normalized (including legacy `LINUX_64` and `MAC_OSX` spellings).
+Host identical artifact bytes at `url` before applying. Registration sends candidate, version, platform, URL and SHA-256. Optional fields: `stateDistribution`, MD5 and SHA-512 checksums. Use `UNIVERSAL` for non-Java candidates; direct publication to `java` is unsupported. Legacy platform spellings are normalized.
 
-The provider authenticates through `POST /login` with vendor email/password and uses the returned short-lived bearer token for one invocation. Supply `--credential sdkman-vendor-email=SDKMAN_VENDOR_EMAIL --credential sdkman-vendor-password=SDKMAN_VENDOR_PASSWORD`. Credential values and the JWT are not written to plans or journals. The default State API base URL is `https://state.sdkman.io` (`stateApi` overrides it).
+Supply vendor credentials by environment-variable name:
+
+```sh
+distroplane publish --credential sdkman-vendor-email=SDKMAN_VENDOR_EMAIL --credential sdkman-vendor-password=SDKMAN_VENDOR_PASSWORD
+```
+
+The provider logs in at `https://state.sdkman.io` and uses a short-lived JWT for one invocation. `stateApi` overrides the endpoint; secrets are never persisted.
 
 ## Legacy vendor API
 
-Existing accounts can set `authentication.mode: "legacy"` with `consumerKeyCredential` and `consumerTokenCredential` (mapped through `--credential REF=ENV`). This uses the legacy `/release` endpoint at `https://vendors.sdkman.io` by default (`api` overrides it). Existing configurations containing these references without `mode` also select legacy behavior. New integrations should use the State API; SDKMAN has superseded the legacy interface.
+Existing accounts can use:
+
+```json
+{
+  "mode": "legacy",
+  "consumerKeyCredential": "sdkman-consumer-key",
+  "consumerTokenCredential": "sdkman-consumer-token"
+}
+```
+
+Place this object in `authentication`, then map both references with `--credential REF=ENV`. The default endpoint is `https://vendors.sdkman.io/release`; `api` overrides its base. References without `mode` also select legacy behavior. New integrations should use the State API.
 
 ## Publication and recovery
 

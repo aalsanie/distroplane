@@ -46,7 +46,8 @@ def invoke(argv, project, env, expected=0):
 
 def shell(command, project, env, expected=0):
     if os.name == "nt":
-        argv = ["pwsh", "-NoProfile", "-NonInteractive", "-Command",
+        powershell = shutil.which("pwsh") or "powershell.exe"
+        argv = [powershell, "-NoProfile", "-NonInteractive", "-Command",
                 command + "; exit $LASTEXITCODE"]
     else:
         argv = ["/bin/sh", "-c", command]
@@ -111,7 +112,8 @@ def quickstart(cli, fake, root):
                       "distroplane doctor", "distroplane publish"], readme
     guide = commands("docs/cli.md")
     scripted = [line for line in guide if line.startswith("distroplane init --destination npm ")]
-    updates = [line for line in guide if line.startswith("distroplane init --update --release ")]
+    updates = [line for line in guide if line.startswith("distroplane init --update ")
+               and "dist/tool-1.2.4.tgz" in line]
     assert len(scripted) == len(updates) == 1
     # Native terminal on Unix; the exact noninteractive guide example runs on all hosts.
     for interactive in ([False] if os.name == "nt" else [False, True]):

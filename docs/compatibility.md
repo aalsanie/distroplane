@@ -1,39 +1,91 @@
 # Compatibility
 
-The [version inventory](../protocol/schema/v1/compatibility.json) describes the implemented machine interfaces.
+The [machine-readable inventory](../protocol/schema/v1/compatibility.json) lists supported formats.
 
-| Interface | Supported version |
+| Interface | Versions | Reader behavior |
+| --- | --- | --- |
+| Provider protocol | 1 | Accept unknown optional fields; reject unsupported operations, versions and capabilities |
+| Configuration | 1 generic; 2 official frontend | Reject unknown envelope/options fields; v1 provider configuration is opaque |
+| Saved plan | Read 1/2; write 2 | Verify identity; reject unknown structural fields; never migrate saved plans |
+| Journal | 2 | Reject unknown fields, invalid sequence/identity and complete corrupt frames |
+| Evidence / CLI JSON | 1 | Accept additive fields; reject unsupported versions and unknown states; inspect exit status |
+
+The inventory's legacy `schemaVersions.config` scalar remains unchanged; use `supportedConfigVersions` for all readers and `supportedPlanVersions` for readable plans. The plan scalar identifies the writer.
+
+Schemas describe structure. Runtime checks also enforce duplicate-key rejection, correlation, payload limits, dependencies, path/URL safety, artifact identity and references. Only a verified incomplete final journal frame may be trimmed for execution; preserve complete corrupt records.
+
+## Consume results
+
+`publish --json` returns a preview or an approved run. A consumer that counts recorded publications can check both the result and the process exit status:
+
+```python
+states = {"PLANNED", "READY", "RUNNING", "BLOCKED", "WAITING_EXTERNAL",
+          "PUBLISHED", "REJECTED", "FAILED", "CANCELLED"}
+
+def recorded_publications(result, exit_code):
+    if exit_code != 0 or result["outputSchemaVersion"] != "1":
+        raise ValueError("inspect the release status and diagnostics")
+    plan = result["plan"]
+    if plan["outputSchemaVersion"] != "1":
+        raise ValueError("unsupported plan output")
+    if not result["approved"]:
+        if "run" in result:
+            raise ValueError("unexpected run in a preview")
+        return 0  # Preview
+    run = result["run"]
+    if (run["outputSchemaVersion"] != "1" or plan["planId"] != run["planId"] or
+            plan["targets"] != len(run["targets"]) or
+            plan["operations"] != len(run["operations"])):
+        raise ValueError("inconsistent plan and run")
+    for records in (run["targets"], run["operations"]):
+        if any(not isinstance(record["state"], str) or record["state"] not in states for record in records):
+            raise ValueError("unknown distribution state")
+    return sum(op["state"] == "PUBLISHED" for op in run["operations"])
+```
+
+A completed run with zero operations is a no-op. Pending, rejected, and failed runs have distinct [exit codes](cli.md#exit-codes).
+
+| States | Meaning |
 | --- | --- |
-| Provider protocol | 1 |
-| Configuration | 1 (generic), 2 (official frontend) |
-| Saved plan | 1 (read), 2 (read/write) |
-| Journal | 2 |
-| Evidence | 1 |
-| CLI JSON output | 1 |
+| `PLANNED`, `READY`, `RUNNING` | Local execution progress |
+| `BLOCKED` | Pre-dispatch prerequisite failure; never a provider result or retry authorization |
+| `WAITING_EXTERNAL`, `PUBLISHED`, `REJECTED` | The only states a provider may return |
+| `FAILED`, `CANCELLED` | Local terminal outcomes |
 
-The inventory retains the legacy scalar `schemaVersions.config` for existing readers; `supportedConfigVersions` lists all supported configuration versions. `schemaVersions.plan` identifies the current writer; `supportedPlanVersions` lists readable versions.
+Mixed runs may still need reconciliation despite their aggregate state. `legacyRetryPending` identifies an unsupported historical retry grant; it does not change the exit code.
 
-## Reader behavior
+## Publication review
 
-- Protocol readers tolerate unknown optional fields, but reject unsupported protocol versions, operations and capabilities. Required capabilities must be advertised. Correlation, message sizes, duplicate keys and operation dependencies are checked at runtime. Validate the [schema](../protocol/schema/v1/protocol.schema.json) against the request or response definition for the known message direction.
-- Configuration envelopes and official v2 options reject unknown fields; v1 provider configuration is opaque. The [v2 schema](../schemas/config-v2.schema.json) describes structural input. Reference integrity, literal paths, URL safety, provider-specific semantics and artifact checks also require CLI/provider validation.
-- Saved plans and journal records reject unsupported versions, unknown structural fields, duplicate JSON keys and invalid identities. Provider payloads and evidence are opaque JSON. Saved-plan identity and idempotency keys are verified rather than regenerated. Complete corrupt journal frames are never repaired; an incomplete final frame may be removed only after the durable history is verified for execution.
-- CLI JSON and evidence readers should accept unknown additive fields in supported versions, reject unsupported schema versions and unknown normalized states, and inspect the exit status. JSON errors go to stderr. The `init`, `doctor`, `publish`, `status` and `resume` envelopes are distinct; do not infer success from a nonempty JSON object. See [exit codes](cli.md#exit-codes).
+An optional protocol-1 plan response field describes the provider's actual planned action:
 
-The nine normalized states are `PLANNED`, `READY`, `RUNNING`, `BLOCKED`, `WAITING_EXTERNAL`, `PUBLISHED`, `REJECTED`, `FAILED` and `CANCELLED`. `BLOCKED` is a pre-dispatch prerequisite failure, not a provider result or an authorization to republish. A provider can report only `WAITING_EXTERNAL`, `PUBLISHED` or `REJECTED`. For mixed targets, inspect every operation's reconciliation requirement independently of the aggregate state. A zero-operation completed run has no publication dispatch, even though the target aggregate is `PUBLISHED`. The optional state-output flag `legacyRetryPending` identifies unsupported retry authorization requiring manual recovery; it does not change the exit code. Consumers must not infer publication from a completed flag alone, and must verify that a publish envelope's plan identity and counts match its nested run.
+```json
+{
+  "reviewFields": [
+    {"label": "Destination", "value": "https://registry.example.com/"},
+    {"label": "Version", "value": "1.2.3"}
+  ]
+}
+```
 
-### Publication review
+| Constraint | Limit |
+| --- | --- |
+| Ordered entries | 0–16 |
+| Unique, nonempty label | 80 Unicode code points |
+| Nonempty value | 512 Unicode code points |
+| Compact JSON | 8192 UTF-8 bytes |
 
-Protocol 1 plan responses may include ordered `reviewFields` (zero to 16 plain label/value objects). Labels are unique, nonempty and at most 80 Unicode code points; values are nonempty and at most 512. The compact JSON representation is limited to 8192 UTF-8 bytes. Invalid UTF-8, replacement characters, control/format characters, line/paragraph separators, surrounding whitespace, duplicate labels and unknown entry keys are rejected. Providers must supply nonsecret fields derived from their actual planned action, not arbitrary configuration dumps. The runtime enforces these constraints beyond the structural schema.
+Unknown entry keys, invalid UTF-8, replacement characters, controls, format characters, line/paragraph separators and surrounding whitespace are rejected. Fields must contain no secrets; repository review values cannot embed query/fragment data.
 
-New saved plans use schema 2 and include review fields in the semantic plan ID. Schema 1 plans retain their original hash, are read without review fields, and are not migrated. Older clients may ignore the optional wire field but cannot read schema 2 saved plans; do not downgrade an unfinished run. An existing schema 1 plan is not replaced by a new preview for the same release. New provider planning refuses review values that cannot be represented within the bounds; repository review values must not contain embedded query or fragment data. Summary-less providers produce a limited preview, not a synthesized destination description.
+Schema-2 plans hash these fields into their identity. Schema-1 plans retain their original identity and have no review fields. Old protocol clients may ignore the additive wire field; old plan readers cannot read schema 2. Providers without fields show a limited preview.
 
 ## Upgrades and recovery
 
-Keep the original configuration, artifacts, immutable plan, journal, catalog and retained provider binaries. The compatibility suite builds v0.9.3 from its tagged source and exercises recovery using its saved plan, journal and retained provider bytes. Legacy zero-timeout operations retain their identity and use a finite runtime budget. The manual retry authorization available in v0.9.3 has been disabled because absence does not prove an earlier publication cannot complete. See [recovery guidance](cli.md#ambiguous-publication-recovery) for retired retry grants.
+Preserve original configuration, artifacts, plans, journals, catalog and retained providers. The compatibility suite builds tagged v0.9.3 and exercises its saved state. Journal 1 and other pre-1.0 releases are not supported by that claim.
 
-Unsupported formats or damaged history require non-mutating refusal. Preserve the original files and use a compatible, supported recovery tool for the recorded format if available; never replan an unfinished release, substitute provider bytes or downgrade to bypass a safety refusal. Journal v1 is unsupported. Do not assume compatibility with other pre-1.0 versions. Before downgrading, verify that the destination CLI supports every saved format and required safety behavior.
+Unsupported or damaged state must be refused without mutation. Do not replan an unfinished release, substitute provider bytes or downgrade past a safety refusal. See [original-run recovery](cli.md#check-and-resume) and [retired retry grants](cli.md#ambiguous-publication-recovery).
 
 ## Support policy
 
-Documented 1.x machine interfaces remain compatible throughout 1.x. Non-security deprecations are announced for at least two minor releases and 90 days, whichever is longer, with removal only in a major release. A narrowly reviewed security exception may narrow unsafe behavior where no compatible mitigation exists; affected versions, the behavior change, justification and safe migration or recovery instructions must be published. A passing build alone does not establish compatibility.
+Documented 1.x machine interfaces remain compatible throughout 1.x. Non-security deprecations require **two minor releases and 90 days**, whichever is longer; removal requires a major release.
+
+A narrowly reviewed security exception may restrict unsafe behavior when no compatible mitigation exists. Publish affected versions, justification, behavior changes and safe migration/recovery instructions.
