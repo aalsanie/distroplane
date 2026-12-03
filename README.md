@@ -4,8 +4,6 @@
 
 Publish prebuilt releases to npm, SDKMAN, Homebrew, and WinGet.
 
-These examples target CLI 1.0.0 and Java plugins 1.1.0. For versions available to install today, see [CLI releases](https://github.com/aalsanie/distroplane/releases/latest), [Maven Central](https://central.sonatype.com/artifact/io.github.aalsanie/distroplane-maven-plugin), and the [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.aalsanie.distroplane).
-
 ## Install
 
 ```sh
