@@ -1,5 +1,6 @@
 """Exercise the actual adapter with a staged archive or a clean public installation."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -10,11 +11,28 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "maven-plugin/examples/npm"
+
+
+@contextmanager
+def consumer_workspace():
+    directory = tempfile.TemporaryDirectory(prefix="distroplane-consumer-")
+    try:
+        yield Path(directory.name)
+    finally:
+        for attempt in range(31):
+            try:
+                directory.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in (32, 33) or attempt == 30:
+                    raise
+                time.sleep(1)
 
 
 def fixture(project):
@@ -146,8 +164,8 @@ if __name__ == "__main__":
         if not re.fullmatch("[a-f0-9]{40}", args.source) or (
                 args.published_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.published_version)):
             parser.error("expected full source SHA and numeric published version")
-        with tempfile.TemporaryDirectory(prefix="distroplane-consumer-") as temp:
+        with consumer_workspace() as work:
             result = verify(args.adapter, args.stage.resolve() if args.stage else None,
-                            args.published_version, args.source, args.source_root.resolve(), Path(temp))
+                            args.published_version, args.source, args.source_root.resolve(), work)
         args.report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result))

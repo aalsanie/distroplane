@@ -156,5 +156,56 @@ class ProvenanceTest(unittest.TestCase):
                 run.assert_not_called()
 
 
+class ConsumerWorkspaceTest(unittest.TestCase):
+    @staticmethod
+    def sharing_error(code):
+        error = PermissionError("locked daemon log")
+        error.winerror = code
+        return error
+
+    def test_retry_transient_windows_locks_and_remove_workspace(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = tempfile.TemporaryDirectory(dir=temp)
+            cleanup = directory.cleanup
+            errors = iter((self.sharing_error(32), self.sharing_error(33)))
+
+            def remove_with_lock():
+                error = next(errors, None)
+                if error is not None:
+                    raise error
+                cleanup()
+
+            with mock.patch.object(consumer.tempfile, "TemporaryDirectory", return_value=directory), \
+                    mock.patch.object(directory, "cleanup", side_effect=remove_with_lock) as remove, \
+                    mock.patch.object(consumer.time, "sleep") as sleep:
+                with consumer.consumer_workspace() as work:
+                    self.assertEqual(work, Path(directory.name))
+                    (work / "daemon.log").touch()
+                self.assertEqual(remove.call_count, 3)
+                self.assertEqual(sleep.call_args_list, [mock.call(1), mock.call(1)])
+            self.assertFalse(work.exists())
+
+    def test_cleanup_is_bounded_and_unrelated_errors_are_not_retried(self):
+        for error, calls in ((self.sharing_error(32), 31), (self.sharing_error(5), 1),
+                             (PermissionError("denied"), 1), (OSError("disk failure"), 1)):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as directory:
+                workspace = mock.Mock()
+                workspace.name = directory
+                workspace.cleanup.side_effect = error
+                with mock.patch.object(consumer.tempfile, "TemporaryDirectory", return_value=workspace), \
+                        mock.patch.object(consumer.time, "sleep") as sleep, self.assertRaises(type(error)):
+                    with consumer.consumer_workspace():
+                        pass
+                self.assertEqual(workspace.cleanup.call_count, calls)
+                self.assertEqual(sleep.call_count, calls - 1)
+
+    def test_verification_failure_remains_failure_after_cleanup(self):
+        with self.assertRaisesRegex(ValueError, "invalid archive"):
+            with consumer.consumer_workspace() as work:
+                (work / "archive.zip").touch()
+                raise ValueError("invalid archive")
+        self.assertFalse(work.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
