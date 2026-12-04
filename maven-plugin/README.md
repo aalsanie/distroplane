@@ -27,7 +27,7 @@ mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:status
 mvn io.github.aalsanie:distroplane-maven-plugin:1.1.0:resume
 ```
 
-Pending releases fail the goal with CLI exit code 4. After a timeout or interruption, inspect the original run before resuming; do not start another publication.
+Pending releases fail the goal with CLI exit code 4. See [original-run recovery](../docs/cli.md#check-and-resume).
 
 The `init` goal requires explicit destination, release, artifact and required metadata (use `<initFields>` for nonsecret provider options). Use `doctor` to check local readiness.
 
@@ -69,13 +69,4 @@ Only mapped credentials are passed to the CLI. Output containing their values is
 
 See the [npm example](examples/npm/README.md).
 
-## Plugin publication
-
-The `central-release` profile signs and stages artifacts for manual Central Portal approval. The [staging workflow](../.github/workflows/maven-central-stage.yml) requires a protected `maven-plugin/vX.Y.Z` tag, an approved `maven-central` environment, namespace ownership and these secrets:
-
-- `MAVEN_CENTRAL_TOKEN_USERNAME`
-- `MAVEN_CENTRAL_TOKEN_PASSWORD`
-- `MAVEN_GPG_PRIVATE_KEY`
-- `MAVEN_GPG_PASSPHRASE`
-
-After promotion, verify the published plugin with the [clean consumer workflow](../.github/workflows/maven-central-consumer.yml).
+[Plugin release maintenance](../CONTRIBUTING.md#release-maintenance).

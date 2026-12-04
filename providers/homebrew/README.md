@@ -31,7 +31,7 @@ For review mode, set `mode: "pull-request"` and `pullRequest.repository` to the 
 
 ## JVM application distributions
 
-A Gradle-style application ZIP contains a launcher in `bin/` and runtime JARs in `lib/`. A formula that installs only the launcher will not run correctly. Opt in using these manifest fields:
+For a JVM application ZIP with a launcher and runtime JARs, use:
 
 ```json
 {
@@ -57,7 +57,7 @@ lib/application.jar
 lib/dependency.jar
 ```
 
-Installation retains the complete distribution in `libexec` and creates a Java-aware launcher. Missing or ambiguous layouts fail. The macOS integration test installs and executes this layout; external Homebrew policy review remains separate.
+The formula retains the distribution in `libexec` and creates a Java-aware launcher. Missing or ambiguous layouts fail.
 
 ## Publication and recovery
 
@@ -69,4 +69,4 @@ Installation retains the complete distribution in `libexec` and creates a Java-a
 | Conflicting update branch or closed unmerged PR | `REJECTED` |
 | Branch moves during observation or submission acknowledgement is lost | Reconcile without pushing or opening another PR |
 
-Observations bind content to the checked commit. Direct and review flows are exercised against local Git repositories and controlled GitHub APIs.
+Observations bind content to the checked commit; passing Homebrew policy or client installation is a separate check.

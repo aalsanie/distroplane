@@ -27,6 +27,6 @@ Stable release builds must set the `WINDOWS_MSI_SIGNING_MODE` GitHub Actions var
 - `unsigned`: publish unsigned MSIs with a visible release warning; SmartScreen and managed devices may prompt or block.
 - `pfx`: require a verified Authenticode signature on both MSIs using `MSI_SIGNING_PFX_BASE64` and `MSI_SIGNING_PFX_PASSWORD` secrets.
 
-Release archives and MSIs retain SHA-256 inventories and build-provenance attestations. A checksum alone does not provide independent publisher identity.
+Verify MSI checksums against `MSI-SHA256SUMS` and the release's build provenance. Neither establishes Authenticode publisher identity.
 
 [Release verification](release-verification.md)

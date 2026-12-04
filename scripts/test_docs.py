@@ -15,8 +15,28 @@ ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r'(?<!!)\[[^\]]+\]\(([^\s)]+)(?:\s+"[^"]*")?\)')
 
 
+def heading_anchors(source):
+    fenced = False
+    anchors = set()
+    for line in source.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        if fenced:
+            continue
+        heading = re.match(r"^#{1,6}\s+(.+?)\s*#*\s*$", line)
+        if heading:
+            anchor = re.sub(r"[^\w\- ]", "", heading.group(1).lower()).replace(" ", "-")
+            unique = anchor
+            suffix = 1
+            while unique in anchors:
+                unique = f"{anchor}-{suffix}"
+                suffix += 1
+            anchors.add(unique)
+    return anchors
+
+
 def markdown_files():
-    for name in ("README.md", "SECURITY.md", "CONTRIBUTING.md"):
+    for name in ("README.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md"):
         yield ROOT / name
     for folder in ("docs", "providers", "maven-plugin", "gradle-plugin"):
         yield from sorted((ROOT / folder).rglob("*.md"))
@@ -123,11 +143,13 @@ class DocumentationTest(unittest.TestCase):
                     continue
                 for match in LINK.finditer(line):
                     url = urlsplit(match.group(1))
-                    if url.scheme or url.netloc or not url.path:
+                    if url.scheme or url.netloc:
                         continue
-                    target = (source.parent / unquote(url.path)).resolve()
+                    target = (source.parent / unquote(url.path)).resolve() if url.path else source
                     with self.subTest(file=str(source.relative_to(ROOT)), line=line_number, link=match.group(1)):
                         self.assertTrue(target.is_relative_to(ROOT) and target.is_file())
+                        if url.fragment and target.suffix.lower() == ".md":
+                            self.assertIn(unquote(url.fragment), heading_anchors(target))
 
     def test_release_examples_use_project_version(self):
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()

@@ -72,4 +72,4 @@ WinGet's [installer manifest schema](https://github.com/microsoft/winget-pkgs/bl
 | Submission, pending checks/review, or merged PR without destination content | `WAITING_EXTERNAL` |
 | Branch moves during observation or submission acknowledgement is lost | Reconcile without pushing or opening another PR |
 
-A matching fork, an accepted PR or a passing check alone is not publication proof. Local repository and controlled API tests cover submission, review, source-branch deletion and destination observation; external policy and client-index availability remain outside that evidence.
+A matching fork or passing check alone is not publication proof. External policy and client-index availability are separate from the observed repository state.

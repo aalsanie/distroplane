@@ -43,4 +43,4 @@ For OIDC, set `authentication.mode` to `trusted-publishing`. The provider exchan
 | Lost or malformed acknowledgement, timeout, or unconfirmed conflict | Reconcile the original archive; never retry the upload on uncertainty |
 | Version absent on reconciliation | `WAITING_EXTERNAL` |
 
-Direct publication and OIDC exchange are exercised against controlled HTTP services. Live registry acceptance must be verified for your trusted publisher configuration. Stage-only publishing, provenance attestations, and changing dist-tags on existing versions are unsupported. Preserve the original tarball and use fresh credentials for recovery.
+Controlled HTTP tests do not establish live registry authorization. Stage-only publishing, provenance attestations, and changing dist-tags on existing versions are unsupported. Preserve the original tarball and use fresh credentials for recovery.
