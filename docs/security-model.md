@@ -13,4 +13,4 @@ Run reviewed providers and configurations under a trusted OS account. A provider
 
 Store credentials in environment variables and put only their reference names in configuration. Plans persist configuration and provider payloads. The host redacts exact resolved secret values from handled output. Each provider still has to keep secrets out of its diagnostics and results. For GitHub-hosted npm publication, use the [trusted-publishing example](github-actions.md#npm-trusted-publishing).
 
-Evidence describes observations recorded by each provider. For example, SDKMAN can report API acceptance while WinGet waits for matching manifests in the destination repository. [Provider guides](configuration.md) · [Private vulnerability reporting](../SECURITY.md).
+Provider responses and exported evidence are recorded observations, not independently attested publication proofs. For example, SDKMAN can report API acceptance while WinGet waits for matching manifests in the destination repository. [Provider guides](configuration.md) · [Private vulnerability reporting](../SECURITY.md).

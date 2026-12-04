@@ -50,7 +50,7 @@ distroplane resume --run ORIGINAL_RUN_ID --reconcile-only
 | --- | --- |
 | Missing credential before dispatch | Restore its approved environment source; `resume --run ORIGINAL_RUN_ID` |
 | Pending external review or uncertain dispatch | Reconcile the original run; wait for destination evidence |
-| Rejected, failed dependency, corrupt state or unused historical retry grant | Preserve files and investigate; do not create a replacement run |
+| Rejected, failed dependency or corrupt state | Preserve files and investigate; do not create a replacement run |
 | Completed with zero operations | No new publication occurred |
 
 Keep `.distroplane/`, original configuration and artifact bytes. Restore them at their original paths; never delete journals to retry. npm reconciliation also needs its recorded `packagePath`. [CI recovery bundles](github-actions.md#pending-releases) preserve the required files between jobs.
@@ -65,7 +65,7 @@ An installation upgrade cannot replace that retained provider. Evidence reports 
 
 ## Ambiguous publication recovery
 
-New manual retry authorization is disabled: absence at a destination does not prove an earlier request cannot complete. Reconcile the original run. An **unconsumed historical retry grant** requires manual recovery; do not downgrade to bypass the refusal. Already-dispatched historical attempts remain reconcilable.
+Reconcile the original run. Absence at a destination does not prove an earlier request cannot complete. Manual retry authorization for uncertain publication is unsupported. If recovery is refused, preserve the original state and investigate.
 
 ## Reference
 
@@ -78,7 +78,7 @@ New manual retry authorization is disabled: absence at a destination does not pr
 
 Use `distroplane help` for flags, `--config PATH` for another configuration, and `--release ID` to select an earlier release. Destination settings: [npm](../providers/npm/README.md), [SDKMAN](../providers/sdkman/README.md), [Homebrew](../providers/homebrew/README.md), [WinGet](../providers/winget/README.md).
 
-`doctor --remote` checks HTTPS TCP reachability, not account authorization. Provider discovery defaults to 10 seconds, planning to 60, and omitted operation timeouts to 120 per attempt (including legacy zero-timeout plans). Explicit shorter deadlines apply; bounded process cleanup may extend elapsed time.
+`doctor --remote` checks HTTPS TCP reachability, not account authorization. Provider discovery defaults to 10 seconds, planning to 60, and omitted operation timeouts to 120 per attempt. Explicit shorter deadlines apply; bounded process cleanup may extend elapsed time.
 
 ## Exit codes
 

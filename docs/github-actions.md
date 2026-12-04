@@ -68,7 +68,7 @@ The schema-2 bundle includes original configuration, catalog, referenced plans/j
 
 Only an **unclaimed** reviewed plan can use `command: publish` with matching `confirm-plan` and `recovery-plan-id`. Existing runs require `command: resume`.
 
-Restore only trusted bundles: checksums verify consistency, not origin. The example requests 30-day retention, subject to repository policy. After expiry, or with an older bundle format, recover from a compatible trusted backup; do not republish because state is missing.
+Restore only trusted bundles: checksums verify consistency, not origin. The example requests 30-day retention, subject to repository policy. After expiry, recover from a trusted backup; do not republish because state is missing.
 
 ## npm trusted publishing
 

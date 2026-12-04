@@ -1,6 +1,6 @@
 # SDKMAN provider
 
-Registers a previously hosted release archive with SDKMAN. The provider does not upload the archive, announce versions, or change default tags. The **State API** is the default for new vendor accounts; explicit legacy mode supports existing Consumer-Key/Consumer-Token integrations.
+Registers a previously hosted release archive with SDKMAN. The provider does not upload the archive, announce versions, or change default tags. The State API is the default.
 
 ## State API
 
@@ -21,7 +21,7 @@ Run `distroplane init --destination sdkman`; enter your existing candidate, vers
 }
 ```
 
-Host identical artifact bytes at `url` before applying. Registration sends candidate, version, platform, URL and SHA-256. Optional fields: `stateDistribution`, MD5 and SHA-512 checksums. Use `UNIVERSAL` for non-Java candidates; direct publication to `java` is unsupported. Legacy platform spellings are normalized.
+Host identical artifact bytes at `url` before applying. Registration sends candidate, version, platform, URL and SHA-256. Optional fields: `stateDistribution`, MD5 and SHA-512 checksums. Use `UNIVERSAL` for non-Java candidates; direct publication to `java` is unsupported.
 
 Supply vendor credentials by environment-variable name:
 
@@ -43,7 +43,7 @@ Existing accounts can use:
 }
 ```
 
-Place this object in `authentication`, then map both references with `--credential REF=ENV`. The default endpoint is `https://vendors.sdkman.io/release`; `api` overrides its base. References without `mode` also select legacy behavior. New integrations should use the State API.
+Place this object in `authentication`, then map both references with `--credential REF=ENV`. The default endpoint is `https://vendors.sdkman.io/release`; `api` overrides its base.
 
 ## Publication and recovery
 
@@ -58,4 +58,4 @@ Place this object in `authentication`, then map both references with `--credenti
 
 Both modes have controlled API tests. The State API can update an existing version; preflight observation cannot prevent concurrent external writers. Coordinate release ownership. Legacy vendor-specific observations require `stateDistribution` to distinguish distributions.
 
-HTTPS is required unless `allowInsecureHTTP` is enabled for private/local testing. See SDKMAN's [Vendor API Integration Guide](https://github.com/sdkman/sdkman-state/wiki/Vendor-API-Integration-Guide), [API Reference](https://github.com/sdkman/sdkman-state/wiki/API-Reference), and [migration notes](https://github.com/sdkman/sdkman-state/wiki/Migrating-from-the-old-Vendor-API).
+HTTPS is required unless `allowInsecureHTTP` is enabled for private/local testing. See SDKMAN's [Vendor API Integration Guide](https://github.com/sdkman/sdkman-state/wiki/Vendor-API-Integration-Guide) and [API Reference](https://github.com/sdkman/sdkman-state/wiki/API-Reference).

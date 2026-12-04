@@ -1,6 +1,6 @@
 # Distroplane Gradle plugin
 
-Run Distroplane from Gradle 8.14.6 or 9.8.2 with Java 17+. Apply the plugin to the root project. Publication tasks are never attached to the build lifecycle.
+Run Distroplane from Gradle 8.14.6 or 9.8.2 with Java 17+. Publication tasks are never attached to the build lifecycle.
 
 Use the [setup example in the README](../README.md#gradle-plugin).
 

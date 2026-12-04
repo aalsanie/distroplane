@@ -33,7 +33,7 @@ distroplane status
 distroplane resume
 ```
 
-Pending means the destination has yet to confirm publication. Keep `.distroplane/`, the original configuration and the artifact so you can resume the same run.
+Pending means a prerequisite, external review or uncertain result remains unresolved. Keep `.distroplane/`, the original configuration and artifacts to resume the same run.
 
 For the next release, build the new artifact at a different path and run
 
@@ -112,6 +112,6 @@ Requires `distroplane.json` in the checked-out repository and a configured npm d
 
 </details>
 
-[CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Configuration](docs/configuration.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 Apache-2.0.

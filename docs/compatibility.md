@@ -10,7 +10,7 @@ The [machine-readable inventory](../protocol/schema/v1/compatibility.json) lists
 | Journal | 2 | Reject unknown fields, invalid sequence/identity and complete corrupt frames |
 | Evidence / CLI JSON | 1 | Accept additive fields; reject unsupported versions and unknown states; inspect exit status |
 
-The inventory's legacy `schemaVersions.config` scalar remains unchanged; use `supportedConfigVersions` for all readers and `supportedPlanVersions` for readable plans. The plan scalar identifies the writer.
+Use `supportedConfigVersions` and `supportedPlanVersions` to identify readable formats; `schemaVersions.plan` identifies the writer.
 
 Schemas describe structure. Runtime checks also enforce duplicate-key rejection, correlation, payload limits, dependencies, path/URL safety, artifact identity and references. Only a verified incomplete final journal frame may be trimmed for execution; preserve complete corrupt records.
 
@@ -52,7 +52,7 @@ A completed run with zero operations is a no-op. Pending, rejected, and failed r
 | `WAITING_EXTERNAL`, `PUBLISHED`, `REJECTED` | The only states a provider may return |
 | `FAILED`, `CANCELLED` | Local terminal outcomes |
 
-Mixed runs may still need reconciliation despite their aggregate state. `legacyRetryPending` identifies an unsupported historical retry grant; it does not change the exit code.
+Mixed runs may still need reconciliation despite their aggregate state.
 
 ## Publication review
 
@@ -76,13 +76,9 @@ An optional protocol-1 plan response field describes the provider's actual plann
 
 Unknown entry keys, invalid UTF-8, replacement characters, controls, format characters, line/paragraph separators and surrounding whitespace are rejected. Fields must contain no secrets; repository review values cannot embed query/fragment data.
 
-Schema-2 plans hash these fields into their identity. Schema-1 plans retain their original identity and have no review fields. Old protocol clients may ignore the additive wire field; old plan readers cannot read schema 2. Providers without fields show a limited preview.
+Saved schema-2 plans hash these fields into their identity. Providers without review fields show a limited preview.
 
-## Upgrades and recovery
-
-Preserve original configuration, artifacts, plans, journals, catalog and retained providers. The compatibility suite builds tagged v0.9.3 and exercises its saved state. Journal 1 and other pre-1.0 releases are not supported by that claim.
-
-Unsupported or damaged state must be refused without mutation. Do not replan an unfinished release, substitute provider bytes or downgrade past a safety refusal. See [original-run recovery](cli.md#check-and-resume) and [retired retry grants](cli.md#ambiguous-publication-recovery).
+Unsupported or damaged state is refused without mutation. See [original-run recovery](cli.md#check-and-resume).
 
 ## Support policy
 
